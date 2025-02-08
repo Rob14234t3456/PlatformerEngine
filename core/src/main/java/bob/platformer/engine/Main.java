@@ -1,0 +1,108 @@
+package bob.platformer.engine;
+
+import bob.platformer.engine.menu.Menus;
+import bob.platformer.engine.menu.debug.DebuggerMenu;
+import bob.platformer.engine.menu.levelEditor.EditorMenu;
+import bob.platformer.engine.menu.levelEditor.FilesIOMenu;
+import bob.platformer.engine.objects.solids.Solid;
+import bob.platformer.engine.objects.particles.player.Player;
+import bob.platformer.engine.objects.solids.Solids;
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.FitViewport;
+
+public class Main extends ApplicationAdapter {
+
+    private Batch batch;
+    private ShapeRenderer shapeRenderer;
+    private BitmapFont font;
+    private FitViewport viewport;
+
+    private Player player;
+
+    @Override
+    public void create() {
+        batch = new SpriteBatch();
+        shapeRenderer = new ShapeRenderer();
+        font = new BitmapFont(Gdx.files.internal("arial.fnt"));
+        font.setUseIntegerPositions(false);
+        font.getData().setScale(.0066f);
+        viewport = new FitViewport(12, 8);
+
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+
+        player = Player.getInstance();
+        player.setPosition(1, 5);
+
+        new DebuggerMenu(viewport);
+        new EditorMenu(viewport);
+        new FilesIOMenu();
+
+        // test solids
+        Solid solid;
+        solid = Solids.createSolid();
+        solid.getBaseShape().addVertex(new Vector2(.5f, .5f));
+        solid.getBaseShape().addVertex(new Vector2(.5f, 1.5f));
+        solid.getBaseShape().addVertex(new Vector2(3.5f, 1.5f));
+        solid.getBaseShape().addVertex(new Vector2(3.5f, .5f));
+
+        //Solids.createOscillatingSquare();
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        viewport.update(width, height, true);
+    }
+
+    @Override
+    public void render() {
+        input();
+        logic();
+        draw();
+    }
+
+    @Override
+    public void dispose() {
+        batch.dispose();
+        shapeRenderer.dispose();
+    }
+
+    private void input () {
+        player.controls();
+        Menus.controls();
+    }
+
+    private void logic() {
+        Solids.logic();
+        player.physicsStep();
+    }
+
+    private void draw() {
+        ScreenUtils.clear(Color.GRAY);
+        viewport.apply();
+        batch.setProjectionMatrix(viewport.getCamera().combined);
+        shapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
+
+        batch.begin();
+        batch.setColor(Color.WHITE);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        player.draw(batch);
+
+        Solids.draw(shapeRenderer);
+        Menus.draw(batch, viewport, shapeRenderer, font);
+
+        batch.end();
+        shapeRenderer.end();
+    }
+
+}

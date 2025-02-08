@@ -1,0 +1,244 @@
+
+pack.png
+size: 512, 128
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+player/falling/falling
+  rotate: false
+  xy: 2, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 1
+player/falling/falling
+  rotate: false
+  xy: 68, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 2
+player/falling/falling
+  rotate: false
+  xy: 134, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 3
+player/falling/falling
+  rotate: false
+  xy: 200, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 4
+player/falling/falling
+  rotate: false
+  xy: 266, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 5
+
+pack2.png
+size: 128, 128
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+player/idle/idle
+  rotate: false
+  xy: 2, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 1
+
+pack3.png
+size: 128, 128
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+player/jumping/jumping
+  rotate: false
+  xy: 2, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 1
+
+pack4.png
+size: 512, 128
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+player/walking/walking
+  rotate: false
+  xy: 2, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 1
+player/walking/walking
+  rotate: false
+  xy: 68, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 2
+player/walking/walking
+  rotate: false
+  xy: 134, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 3
+player/walking/walking
+  rotate: false
+  xy: 200, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 4
+player/walking/walking
+  rotate: false
+  xy: 266, 2
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 5
+
+pack5.png
+size: 256, 64
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+playerv2/falling/falling
+  rotate: false
+  xy: 2, 2
+  size: 63, 58
+  orig: 63, 58
+  offset: 0, 0
+  index: 2
+playerv2/falling/falling
+  rotate: false
+  xy: 67, 3
+  size: 62, 57
+  orig: 62, 57
+  offset: 0, 0
+  index: 1
+playerv2/falling/falling
+  rotate: false
+  xy: 131, 4
+  size: 56, 56
+  orig: 56, 56
+  offset: 0, 0
+  index: 3
+
+pack6.png
+size: 128, 64
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+playerv2/idle/idle
+  rotate: false
+  xy: 2, 32
+  size: 26, 30
+  orig: 26, 30
+  offset: 0, 0
+  index: 2
+playerv2/idle/idle
+  rotate: false
+  xy: 2, 2
+  size: 26, 28
+  orig: 26, 28
+  offset: 0, 0
+  index: 1
+playerv2/idle/idle
+  rotate: false
+  xy: 30, 33
+  size: 27, 29
+  orig: 27, 29
+  offset: 0, 0
+  index: 3
+playerv2/idle/idle
+  rotate: false
+  xy: 30, 2
+  size: 27, 29
+  orig: 27, 29
+  offset: 0, 0
+  index: 4
+playerv2/idle/idle
+  rotate: false
+  xy: 59, 32
+  size: 26, 30
+  orig: 26, 30
+  offset: 0, 0
+  index: 5
+
+pack7.png
+size: 256, 64
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+playerv2/jumping/jumping
+  rotate: false
+  xy: 2, 3
+  size: 58, 55
+  orig: 58, 55
+  offset: 0, 0
+  index: 3
+playerv2/jumping/jumping
+  rotate: false
+  xy: 62, 2
+  size: 54, 56
+  orig: 54, 56
+  offset: 0, 0
+  index: 1
+playerv2/jumping/jumping
+  rotate: false
+  xy: 118, 6
+  size: 57, 52
+  orig: 57, 52
+  offset: 0, 0
+  index: 2
+
+pack8.png
+size: 64, 128
+format: RGBA8888
+filter: Nearest, Nearest
+repeat: none
+playerv2/walking/walking
+  rotate: false
+  xy: 2, 67
+  size: 28, 30
+  orig: 28, 30
+  offset: 0, 0
+  index: 4
+playerv2/walking/walking
+  rotate: false
+  xy: 2, 35
+  size: 28, 30
+  orig: 28, 30
+  offset: 0, 0
+  index: 5
+playerv2/walking/walking
+  rotate: false
+  xy: 32, 67
+  size: 27, 30
+  orig: 27, 30
+  offset: 0, 0
+  index: 3
+playerv2/walking/walking
+  rotate: false
+  xy: 2, 2
+  size: 25, 31
+  orig: 25, 31
+  offset: 0, 0
+  index: 1
+playerv2/walking/walking
+  rotate: false
+  xy: 32, 35
+  size: 26, 30
+  orig: 26, 30
+  offset: 0, 0
+  index: 2
