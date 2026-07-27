@@ -19,7 +19,6 @@ public class EditorMenu extends AbstractMenu {
         super(Input.Keys.F2);
 
         this.viewport = viewport;
-        currentSolid = Solids.createSolid();
 
         addOption(new MenuOption(() -> "Place solids: " + (placeSolidMode ? "True" : "False"),
             () -> placeSolidMode = !placeSolidMode));
@@ -34,12 +33,20 @@ public class EditorMenu extends AbstractMenu {
                 addVertexAtCursor();
             }
             if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
-                currentSolid = Solids.createSolid();
+                // discard the in-progress (possibly still empty) solid rather than
+                // registering another empty placeholder solid
+                currentSolid = null;
             }
         }
     }
 
     private void addVertexAtCursor() {
+        // only register a solid with Solids once it is actually going to have a vertex,
+        // so an abandoned/never-started polygon never ends up as an empty solid
+        if (currentSolid == null) {
+            currentSolid = Solids.createSolid();
+        }
+
         Vector2 worldMousePosition = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
         currentSolid.getBaseShape().addVertex(worldMousePosition);
     }

@@ -7,7 +7,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum PhysicsConstants {
 
-    GRAVITY             (-10f),
+    GRAVITY             (-12f),
     AIR_RESISTANCE      (1f),
     DEFAULT_FRICTION    (.005f);
 

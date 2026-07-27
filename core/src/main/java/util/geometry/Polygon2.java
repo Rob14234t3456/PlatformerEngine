@@ -1,21 +1,19 @@
 package util.geometry;
 
 import com.badlogic.gdx.math.Vector2;
+import lombok.Getter;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
+@Getter
 public class Polygon2 {
 
     private final List<Vector2> vertices;
 
     public Polygon2() {
         this.vertices = new ArrayList<>();
-    }
-
-    public List<Vector2> getVertices() {
-        return vertices;
     }
 
     public void addVertex(Vector2 vertex) {

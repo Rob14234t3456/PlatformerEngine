@@ -5,28 +5,42 @@ import bob.platformer.engine.menu.MenuOption;
 import bob.platformer.engine.objects.particles.player.Player;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+import java.util.zip.Deflater;
+
 public class DebuggerMenu extends AbstractMenu {
 
-    private Viewport viewport;
+    private final Viewport viewport;
+
+    private final Player player;
 
     public DebuggerMenu(Viewport viewport) {
+
         super(Input.Keys.F1);
 
-        this.viewport = viewport;
+        player = Player.getInstance();
 
-        Player player = Player.getInstance();
+        this.viewport = viewport;
 
         addOption(new MenuOption(() -> "Player x:" + (player.getX()), this::doNothing));
         addOption(new MenuOption(() -> "Player y:" + (player.getY()), this::doNothing));
         addOption(new MenuOption(() -> "Bring player to cursor", this::bringPlayerToCursor));
+        addOption(new MenuOption(() -> "Screenshot", this::screenshot));
     }
 
     private void bringPlayerToCursor() {
+
         Vector2 worldMousePosition = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
-        Player.getInstance().setPosition(worldMousePosition.x, worldMousePosition.y);
+        player.setPosition(worldMousePosition.x, worldMousePosition.y);
     }
 
+    private void screenshot() {
+        Pixmap pixmap = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        PixmapIO.writePNG(Gdx.files.external("screenshots/screenshot1.png"), pixmap, Deflater.DEFAULT_COMPRESSION, true);
+        pixmap.dispose();
+    }
 }

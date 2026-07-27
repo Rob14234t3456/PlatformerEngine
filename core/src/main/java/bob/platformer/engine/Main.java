@@ -17,14 +17,15 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.badlogic.gdx.utils.viewport.ExtendViewport;
+import com.badlogic.gdx.utils.viewport.Viewport;
 
 public class Main extends ApplicationAdapter {
 
     private Batch batch;
     private ShapeRenderer shapeRenderer;
     private BitmapFont font;
-    private FitViewport viewport;
+    private Viewport viewport;
 
     private Player player;
 
@@ -35,7 +36,7 @@ public class Main extends ApplicationAdapter {
         font = new BitmapFont(Gdx.files.internal("arial.fnt"));
         font.setUseIntegerPositions(false);
         font.getData().setScale(.0066f);
-        viewport = new FitViewport(12, 8);
+        viewport = new ExtendViewport(12, 8);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -55,7 +56,7 @@ public class Main extends ApplicationAdapter {
         solid.getBaseShape().addVertex(new Vector2(3.5f, 1.5f));
         solid.getBaseShape().addVertex(new Vector2(3.5f, .5f));
 
-        //Solids.createOscillatingSquare();
+        Solids.createOscillatingSquare();
     }
 
     @Override
@@ -74,6 +75,8 @@ public class Main extends ApplicationAdapter {
     public void dispose() {
         batch.dispose();
         shapeRenderer.dispose();
+        font.dispose();
+        player.dispose();
     }
 
     private void input () {

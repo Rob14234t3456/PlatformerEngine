@@ -50,7 +50,7 @@ public class Line2 {
                                                          -(thisVector.y * (this.vector1.x - line.vector1.x)) );
 
             // if the point of intersection is within the bounds of the line, return that point of intersection
-            if (0f <= intersection && intersection <= 1f &&
+            if (0f - tolerance <= intersection && intersection <= 1f + tolerance &&
                 0f - tolerance <= otherIntersection && otherIntersection <= 1f + tolerance) {
                 return Optional.of(new Vector2(this.vector1.x + (thisVector.x * intersection),
                                                this.vector1.y + (thisVector.y * intersection)));

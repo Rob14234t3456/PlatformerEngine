@@ -18,8 +18,12 @@ public class OscillatingSquare extends Solid {
     @Override
     public void logic() {
         super.logic();
-        frameTime = (frameTime + .01f) % 1;
-        velocity = new Vector2(3f, (float) (3 + Math.sin(Math.PI * frameTime))).sub(getPosition());
+        frameTime = (frameTime + .01f) % 2;
+        getVelocity().set(
+            new Vector2(
+                (float) (3 + Math.cos(Math.PI * frameTime)),
+                (float) (3 + Math.sin(Math.PI * frameTime)))
+            .sub(getPosition()));
     }
 
 }

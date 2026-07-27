@@ -3,14 +3,31 @@ package bob.platformer.engine.objects.particles.player;
 import bob.platformer.engine.objects.particles.Particle;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Disposable;
 
 import java.util.Objects;
 
 public class Player extends Particle {
+
     // singleton
+    private static Player INSTANCE;
+
+    private final AnimationSource animationSource;
+
+    private Player(AnimationSource animationSource) {
+        super();
+        setOriginCenter();
+
+        this.animationSource = animationSource;
+        animationTime = 0;
+
+        playerState = PlayerStates.IDLE;
+    }
 
     public final int CONTROL_MOVE_RIGHT = Input.Keys.D;
     public final int CONTROL_MOVE_LEFT = Input.Keys.A;
@@ -22,25 +39,31 @@ public class Player extends Particle {
     private float animationTime;
     private PlayerStates playerState;
 
-    private static Player INSTANCE;
-
-    private Player() {
-        super();
-        setOriginCenter();
-
-        animationTime = 0;
-
-        playerState = PlayerStates.IDLE;
-    }
-
     public static Player getInstance() {
+
         if (Objects.isNull(INSTANCE)) {
-            INSTANCE = new Player();
+            FileHandle atlasFile = Gdx.files.internal("packs/pack.atlas");
+            INSTANCE = new Player(new TextureAtlasAnimationSource(new TextureAtlas(atlasFile)));
         }
         return INSTANCE;
     }
 
+    public static Player createForTesting(AnimationSource animationSource) {
+        return new Player(animationSource);
+    }
+
+    public static void setInstanceForTesting(Player player) {
+        INSTANCE = player;
+    }
+
+    public void dispose() {
+        if (animationSource instanceof Disposable) {
+            ((Disposable) animationSource).dispose();
+        }
+    }
+
     public void controls() {
+
         playerState = PlayerStates.IDLE;
 
         float delta = Gdx.graphics.getDeltaTime();
@@ -69,6 +92,7 @@ public class Player extends Particle {
     }
 
     private void moveLeft(float delta) {
+
         if (Objects.nonNull(onSolid)) {
             moveLeftAlongSolid(delta);
         } else {
@@ -77,6 +101,7 @@ public class Player extends Particle {
     }
 
     private void moveRight(float delta) {
+
         if (Objects.nonNull(onSolid)) {
             moveRightAlongSolid(delta);
         } else {
@@ -85,16 +110,19 @@ public class Player extends Particle {
     }
 
     private void moveLeftAlongSolid(float delta) {
+
         Vector2 edgeOrientation = onSolidEdge.getNormal().rotate90(1);
         this.velocity.add(edgeOrientation.nor().scl(MOVE_SPEED).scl(delta));
     }
 
     private void moveRightAlongSolid(float delta) {
+
         Vector2 edgeOrientation = onSolidEdge.getNormal().rotate90(1);
         this.velocity.add(edgeOrientation.nor().scl(-MOVE_SPEED).scl(delta));
     }
 
     private void jump() {
+
         Vector2 jumpAcceleration = onSolidEdge.getNormal().nor().scl(JUMP_SPEED);
         Vector2 velocityInfluence = velocity.cpy().scl(.15f);
 
@@ -113,8 +141,9 @@ public class Player extends Particle {
 
     @Override
     public void draw(Batch batch) {
+
         animationTime += Gdx.graphics.getDeltaTime();
-        TextureRegion currentFrame = playerState.getAnimation().getKeyFrame(animationTime);
+        TextureRegion currentFrame = animationSource.getAnimation(playerState).getKeyFrame(animationTime);
 
         // flip the animation to the player's x velocity orientation
         currentFrame.flip(currentFrame.isFlipX() && velocity.x > 0

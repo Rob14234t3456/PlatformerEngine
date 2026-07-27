@@ -1,0 +1,122 @@
+# Level Format & I/O
+
+## Directory layout
+
+Levels are internal assets living under `assets/levels/<level-name>/solids.csv`. Each subdirectory of
+`assets/levels/` is one level:
+
+```
+assets/levels/
+├── fragments/solids.csv
+├── simple_ladder/solids.csv
+└── wall-bouncin/solids.csv
+```
+
+`FilesIOMenu` lists these directories at startup (`Gdx.files.internal("levels").list()`) and adds one
+"loadLevel: `<name>`" menu option per entry.
+
+## `solids.csv` format
+
+One **line per solid polygon**. Each line is a comma-separated list of vertices; each vertex is
+`"<x> <y>"` (space-separated floats). Lines conventionally end with a trailing comma, which is harmless
+(`String.split(",")` drops trailing empty tokens by default).
+
+```csv
+4.01 0.98,8.559999 3.55,7.5299997 1.3299999,
+0.5 0.5,0.5 1.5,3.5 1.5,3.5 0.5,
+```
+
+This describes two polygons: a triangle and a rectangle. Vertex order defines the polygon's edges
+(`vertex[i] -> vertex[(i+1) % count]`) and — per the collision algorithm's requirements — **must be
+clockwise** for collision to behave correctly (see [physics-and-collision.md](physics-and-collision.md)).
+Nothing in `LevelLoader`, `LevelSaver`, or `EditorMenu` validates or enforces winding order.
+
+Coordinates are stored as **world-space, post-transform** vertices (`Solid.getShape()`, not
+`Solid.getBaseShape()`) — i.e. for a moving solid, whatever position it happens to be at when "Save Level"
+is pressed is what gets written to disk.
+
+## Save flow
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant FilesIOMenu
+    participant LevelSaver
+    participant Solids
+    participant FileHandle as local file
+
+    User->>FilesIOMenu: select "Save Level"
+    FilesIOMenu->>LevelSaver: saveSolidsToFile("tmp.csv", Solids.getInstance().getSolids())
+    LevelSaver->>FileHandle: Gdx.files.local("/levels/tmp.csv/solids.csv")
+    LevelSaver->>FileHandle: mkdirs() + createNewFile() if missing
+    loop for each Solid
+        LevelSaver->>Solids: solid.getShape().getEdges()
+        LevelSaver->>LevelSaver: join each edge's start vertex as "x y,"
+    end
+    LevelSaver->>FileHandle: writeString(joined lines, append=false)
+```
+
+Note that despite the `.csv`-looking name, `"tmp.csv"` is used as a **directory name**
+(`LEVEL_PATH + levelName + SOLIDS_FILENAME` → `/levels/tmp.csv/solids.csv`), following the same
+one-directory-per-level convention as the shipped levels. `FilesIOMenu.DEFAULT_SAVE_FILENAME` is a
+misleading name for what's really a level/directory name.
+
+## Load flow (per-level menu buttons — works correctly)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant FilesIOMenu
+    participant LevelLoader
+    participant Solids
+    participant FileHandle as internal file
+
+    User->>FilesIOMenu: select "loadLevel: wall-bouncin"
+    FilesIOMenu->>LevelLoader: loadLevel(directoryFileHandle)
+    LevelLoader->>FileHandle: exists()?
+    LevelLoader->>Solids: clearSolids()
+    LevelLoader->>FileHandle: directoryFileHandle.child("solids.csv").readString()
+    loop for each non-empty line
+        LevelLoader->>Solids: createSolid().getBaseShape()
+        loop for each "x y" token
+            LevelLoader->>LevelLoader: parseFloat, parseFloat -> Vector2
+            LevelLoader->>LevelLoader: newSolidShape.addVertex(vertex)
+        end
+    end
+```
+
+This path works because `file` (from `levelsFile.list()`) is already a **directory** handle, so
+`.child("solids.csv")` correctly resolves to `.../wall-bouncin/solids.csv`.
+
+## Load flow (`"Load Level"` button — ⚠️ broken)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant FilesIOMenu
+    participant LevelLoader
+
+    User->>FilesIOMenu: select "Load Level"
+    FilesIOMenu->>LevelLoader: loadLevel("tmp.csv")
+    Note over LevelLoader: filePath = "/levels/" + "tmp.csv" + "/solids.csv"<br/>= "/levels/tmp.csv/solids.csv"  (already points AT the file)
+    LevelLoader->>LevelLoader: loadLevel(FileHandle for that file)
+    LevelLoader->>LevelLoader: loadSolids(levelFile)
+    Note over LevelLoader: levelFile.child("solids.csv")<br/>= "/levels/tmp.csv/solids.csv/solids.csv" ❌ does not exist
+    LevelLoader--xUser: GdxRuntimeException on readString()
+```
+
+`LevelLoader.loadLevel(String)` builds a path that already includes `solids.csv`, then hands it to
+`loadLevel(FileHandle)` → `loadSolids(FileHandle)`, which appends `.child("solids.csv")` **again** — the
+same helper that works correctly for directory handles double-appends the filename for this call path.
+See [code-review-report.md](code-review-report.md) for the full write-up (this is the most user-visible
+bug found).
+
+## A second, independent way to corrupt a save
+
+`EditorMenu`'s constructor unconditionally seeds `currentSolid = Solids.createSolid()` — an **empty,
+0-vertex** `Solid` — into the global registry as soon as the editor menu is constructed (i.e. at app
+startup), before the user has placed anything. If that empty solid is still in the list when "Save Level"
+runs (which it will be, unless the user happens to discard it first), `LevelSaver` writes it out as a
+**blank line** in `solids.csv`. Reloading that file crashes with `NumberFormatException` when the loader
+tries to `Float.parseFloat("")` on the empty line. See
+[code-review-report.md](code-review-report.md) for details and reproduction steps.

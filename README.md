@@ -4,6 +4,8 @@ A [libGDX](https://libgdx.com/) project generated with [gdx-liftoff](https://git
 
 This project was generated with a template including simple application launchers and an `ApplicationAdapter` extension that draws libGDX logo.
 
+See [`docs/`](docs/README.md) for architecture docs (with diagrams) and a code review report of known bugs/smells.
+
 ## Platforms
 
 - `core`: Main module with the application logic shared by all platforms.
