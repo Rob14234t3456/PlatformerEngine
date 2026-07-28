@@ -28,11 +28,20 @@ as a seam for later GPU upload without touching any calling code.
 | [`ParticleTable`](../core/src/main/java/bob/platformer/engine/physics/ParticleTable.java) | 5 | `X, Y, VX, VY, RADIUS` | one particle |
 | [`EdgeTable`](../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java) | 5 | `X1, Y1, X2, Y2, FRICTION` | one (already world-space) solid edge |
 
-`ParticleTable` also keeps a parallel `int[] contactEdgeRow` (`-1` = airborne) - which `EdgeTable` row
-this particle is currently resting on, if any. This is per-*row* state, replacing the old
-`static Solid onSolid` shared by every particle that would ever exist
-(code-review-report.md #5). `EdgeTable` keeps a parallel `int[] ownerEntity` so a hit edge resolves
-back to the `Solid` that owns it.
+`ParticleTable` also keeps two parallel `int[]` columns, `contactOwnerEntity` and
+`contactIndexInBlock` (both `-1` = airborne), rather than an absolute `EdgeTable` row. This is
+per-*row* state, replacing the old `static Solid onSolid` shared by every particle that would ever
+exist (code-review-report.md #5).
+
+An absolute row is unstable across a rebuild: `PhysicsWorld.rebuildAllEdges` clears and re-appends
+every solid's edges from scratch on any topology change, so a row recorded before a rebuild can point
+at the wrong solid afterward, or - if the table shrank - past its end entirely. `(ownerEntity,
+indexInBlock)` survives this because `indexInBlock` is a solid's own edge order, which
+`rebuildAllEdges` preserves every time. `PhysicsWorld.resolveContactEdgeRow` is the single place that
+turns this pair back into an absolute row: it looks up the owner's `EdgeBlockRef` and returns `-1`
+(airborne) if the owner was destroyed or its block shrank past the recorded index, rather than
+throwing. `EdgeTable` keeps a parallel `int[] ownerEntity` so a hit edge resolves back to the `Solid`
+that owns it.
 
 `RADIUS` is always `0` and not yet read by the sweep (which still collides against a single point,
 matching the engine's existing behaviour) - it's the reserved hook for a future circle-based
@@ -106,7 +115,7 @@ flowchart LR
     Solid -->|getShape&#40;&#41;.getEdges&#40;&#41;, on topology change or move| EdgeTable
     EdgeTable -->|scanned every frame| PhysicsSystem
     ParticleTable -->|scanned every frame| PhysicsSystem
-    PhysicsSystem -->|writes new x, y, vx, vy, contactEdgeRow| ParticleTable
+    PhysicsSystem -->|writes new x, y, vx, vy, contact owner/index| ParticleTable
 ```
 
 ## The sweep itself: `EdgeMath` + `PhysicsSystem`

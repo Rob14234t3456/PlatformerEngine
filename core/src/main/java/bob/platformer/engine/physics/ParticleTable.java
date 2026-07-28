@@ -7,11 +7,15 @@ import com.badlogic.gdx.utils.IntArray;
 /**
  * The particle data table: one row per particle, columns {@code X, Y, VX, VY, RADIUS}.
  *
- * <p>Alongside the float columns, each row has a parallel {@code contactEdgeRow} entry - the row
- * index (into an {@link EdgeTable}) of the edge the particle is currently resting on, or {@code -1}
- * if airborne. This is per-row (per-particle) state, unlike the {@code static Solid onSolid} it
- * replaces (see docs/code-review-report.md #5) - two particles now have entirely independent
- * contact state.
+ * <p>Alongside the float columns, each row has a parallel contact identity: {@code
+ * contactOwnerEntity} and {@code contactIndexInBlock}, both {@code -1} if the particle is airborne.
+ * This is {@code (ownerEntity, indexWithinBlock)} rather than an absolute {@link EdgeTable} row
+ * because an absolute row is invalidated by {@code PhysicsWorld.rebuildAllEdges}, which clears and
+ * re-appends every solid's edges on any topology change; {@code indexInBlock} stays valid because it
+ * is a solid's own edge order, which a rebuild preserves. See {@code
+ * PhysicsWorld#resolveContactEdgeRow} for how this pair is resolved back to an absolute row. This is
+ * per-row (per-particle) state, unlike the {@code static Solid onSolid} it replaces (see
+ * docs/code-review-report.md #5) - two particles now have entirely independent contact state.
  *
  * <p>{@code RADIUS} is written as {@code 0} for every particle and is not yet read by the collision
  * sweep (which still treats every particle as a single point/origin, matching the engine's current
@@ -29,7 +33,8 @@ public class ParticleTable {
     private static final int NO_CONTACT = -1;
 
     private final FloatTable table;
-    private final IntArray contactEdgeRow = new IntArray();
+    private final IntArray contactOwnerEntity = new IntArray();
+    private final IntArray contactIndexInBlock = new IntArray();
 
     public ParticleTable(FloatBufferAllocator allocator) {
         this.table = new FloatTable(STRIDE, allocator);
@@ -37,7 +42,8 @@ public class ParticleTable {
 
     public int addParticle() {
         int row = table.addRow();
-        contactEdgeRow.add(NO_CONTACT);
+        contactOwnerEntity.add(NO_CONTACT);
+        contactIndexInBlock.add(NO_CONTACT);
         return row;
     }
 
@@ -79,22 +85,28 @@ public class ParticleTable {
         table.set(row, COL_RADIUS, radius);
     }
 
-    /** Row index into the owning {@link EdgeTable}, or {@code -1} if the particle is airborne. */
-    public int contactEdgeRow(int row) {
-        return contactEdgeRow.get(row);
+    public int contactOwnerEntity(int row) {
+        return contactOwnerEntity.get(row);
     }
 
-    public void setContactEdgeRow(int row, int edgeRow) {
-        contactEdgeRow.set(row, edgeRow);
+    public int contactIndexInBlock(int row) {
+        return contactIndexInBlock.get(row);
+    }
+
+    public void setContact(int row, int ownerEntity, int indexInBlock) {
+        contactOwnerEntity.set(row, ownerEntity);
+        contactIndexInBlock.set(row, indexInBlock);
     }
 
     public void clearContact(int row) {
-        contactEdgeRow.set(row, NO_CONTACT);
+        contactOwnerEntity.set(row, NO_CONTACT);
+        contactIndexInBlock.set(row, NO_CONTACT);
     }
 
     public void clear() {
         table.clear();
-        contactEdgeRow.clear();
+        contactOwnerEntity.clear();
+        contactIndexInBlock.clear();
     }
 
 }

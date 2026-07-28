@@ -13,6 +13,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
 import testsupport.FakeAnimationSource;
+import util.geometry.Line2;
+
+import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.data.Offset.offset;
@@ -41,9 +45,23 @@ class PlayerTest extends AcceptanceTest {
      * sweep uses.
      */
     private void putOnEdge(Player player, Solid solid, Vector2 edgeStart, Vector2 edgeEnd) {
-        int edgeRow = PhysicsWorld.getInstance().edges()
-            .addEdge(edgeStart.x, edgeStart.y, edgeEnd.x, edgeEnd.y, 0f, solid.getEntity());
-        PhysicsWorld.getInstance().particles().setContactEdgeRow(player.getRow(), edgeRow);
+        assertThat(solid.getShape().getEdges())
+            .as("putOnEdge assumes solid has no edges yet, so the new edge lands at index 0")
+            .isEmpty();
+
+        solid.addVertex(edgeStart);
+        solid.addVertex(edgeEnd);
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.syncSolids(List.of(solid));
+
+        // a 2-vertex polygon closes into two edges, (start -> end) and its reverse; assert we grab
+        // the one that actually matches, rather than assuming an index.
+        List<Line2> edges = solid.getShape().getEdges();
+        int indexInBlock = IntStream.range(0, edges.size())
+            .filter(i -> edges.get(i).vector1.epsilonEquals(edgeStart) && edges.get(i).vector2.epsilonEquals(edgeEnd))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("no edge from " + edgeStart + " to " + edgeEnd));
+        physicsWorld.particles().setContact(player.getRow(), solid.getEntity(), indexInBlock);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package bob.platformer.engine.physics;
 
+import bob.platformer.engine.ecs.EdgeBlockRef;
 import com.badlogic.gdx.math.Vector2;
 
 /**
@@ -103,7 +104,10 @@ public final class PhysicsSystem {
             x = bestPoint.x;
             y = bestPoint.y;
 
-            particles.setContactEdgeRow(row, bestEdge);
+            int ownerEntity = edges.ownerEntity(bestEdge);
+            int indexInBlock = bestEdge - physicsWorld.world().get(ownerEntity, EdgeBlockRef.class).start;
+
+            particles.setContact(row, ownerEntity, indexInBlock);
         } else {
             particles.clearContact(row);
         }

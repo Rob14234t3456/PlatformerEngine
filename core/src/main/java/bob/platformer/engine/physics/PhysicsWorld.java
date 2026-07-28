@@ -61,14 +61,35 @@ public final class PhysicsWorld {
         return edges;
     }
 
-    /** Forces a full edge-table rebuild on the next {@link #syncSolids(List)} call. */
+    /**
+     * Forces a full edge-table rebuild on the next {@link #syncSolids(List)} call.
+     */
     public void markTopologyDirty() {
         topologyDirty = true;
     }
 
-    /** Steps every registered particle row once. Delegates to {@link PhysicsSystem#stepAll}. */
+    /**
+     * Steps every registered particle row once. Delegates to {@link PhysicsSystem#stepAll}.
+     */
     public void step(float delta) {
         PhysicsSystem.stepAll(this, delta);
+    }
+
+    /**
+     * Absolute EdgeTable row for a particle's contact, or -1 if airborne or no longer resolvable.
+     */
+    public int resolveContactEdgeRow(int particleRow) {
+        ParticleTable particles = particles();
+        int owner = particles.contactOwnerEntity(particleRow);
+        if (owner < 0) {
+            return -1;
+        }
+        EdgeBlockRef block = world.get(owner, EdgeBlockRef.class);
+        int index = particles.contactIndexInBlock(particleRow);
+        if (block == null || index < 0 || index >= block.count) {
+            return -1;   // owner destroyed, or its shape shrank under us
+        }
+        return block.start + index;
     }
 
     public void syncSolids(List<Solid> solids) {

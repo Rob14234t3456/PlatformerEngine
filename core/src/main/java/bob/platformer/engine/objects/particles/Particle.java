@@ -91,22 +91,25 @@ public class Particle implements Positioned {
         setPosition(getX() + dx, getY() + dy);
     }
 
-    /** The {@code Solid} this particle is currently resting on, or {@code null} if airborne. */
+    /**
+     * The {@code Solid} this particle is currently resting on, or {@code null} if airborne.
+     */
     public Solid getContactSolid() {
         PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
-        int edgeRow = physicsWorld.particles().contactEdgeRow(row);
-        if (edgeRow < 0) {
+        int ownerEntity = physicsWorld.particles().contactOwnerEntity(row);
+        if (ownerEntity < 0) {
             return null;
         }
-        int ownerEntity = physicsWorld.edges().ownerEntity(edgeRow);
         SolidRef solidRef = physicsWorld.world().get(ownerEntity, SolidRef.class);
         return solidRef == null ? null : solidRef.solid;
     }
 
-    /** The edge this particle is currently resting on, or {@code null} if airborne. */
+    /**
+     * The edge this particle is currently resting on, or {@code null} if airborne.
+     */
     public Line2 getContactEdge() {
         PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
-        int edgeRow = physicsWorld.particles().contactEdgeRow(row);
+        int edgeRow = physicsWorld.resolveContactEdgeRow(row);
         if (edgeRow < 0) {
             return null;
         }
