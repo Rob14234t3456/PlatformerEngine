@@ -43,6 +43,36 @@ public final class Solids {
         physicsWorld.markTopologyDirty();
     }
 
+    /**
+     * Removes a single solid: prunes its remembered sync position, drops its entity (and with it its
+     * {@code SolidRef} and {@code EdgeBlockRef}), and marks topology dirty so the next
+     * {@code syncSolids} rebuilds the edge table without it.
+     *
+     * <p>The full rebuild is a decision, not laziness. {@code PhysicsWorld.rebuildAllEdges} clears
+     * the table and re-appends from the now-shorter solid list, recomputing every solid's
+     * {@code EdgeBlockRef} as it goes - the path every vertex placement in the editor already
+     * exercises. Compacting {@code EdgeTable} in place would mean shifting every later block,
+     * patching every {@code EdgeBlockRef}, and patching every particle's contact, for no benefit at
+     * editor-time scale: the rebuild is {@code O(total edges)} on a level with tens of solids, once,
+     * on a click.
+     *
+     * <p>{@code forgetSolid} runs before {@code destroyEntity} because the entity id is read from the
+     * solid; nothing unbinds it, so the inverse order works today but reads as though it might not.
+     * {@code markTopologyDirty} is idempotent, so destroying several solids in a loop needs no
+     * batching.
+     *
+     * <p>Destroying a solid twice, or one that was never registered, is a no-op.
+     */
+    public static void destroySolid(Solid solid) {
+        if (solid == null || solid.getEntity() == Solid.UNBOUND_ENTITY) {
+            return;
+        }
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.forgetSolid(solid.getEntity());
+        physicsWorld.world().destroyEntity(solid.getEntity());
+        physicsWorld.markTopologyDirty();
+    }
+
     public static Solid createSolid() {
         Solid solid = new Solid();
         registerSolid(solid);

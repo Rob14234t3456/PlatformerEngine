@@ -95,11 +95,7 @@ class ContactIdentityTest extends AcceptanceTest {
 
         assertThat(particle.getContactSolid()).isSameAs(floorC);
 
-        // no destroySolid() helper exists yet (that's backlog/part-1/03-destroy-solid.md, which this
-        // item blocks) - drive the ECS/topology-dirty path directly, the way that item's
-        // implementation will.
-        PhysicsWorld.getInstance().world().destroyEntity(solidA.getEntity());
-        PhysicsWorld.getInstance().markTopologyDirty();
+        Solids.destroySolid(solidA);
         syncSolids();
 
         assertThatCode(particle::getContactSolid)
@@ -108,6 +104,64 @@ class ContactIdentityTest extends AcceptanceTest {
         assertThat(particle.getContactSolid())
             .as("contact should resolve to floorC")
             .isSameAs(floorC);
+    }
+
+    @Test
+    void destroyingTheSolidUnderAParticleLeavesItWithNoContactRatherThanThrowing() {
+        Solid floor = floorSlab();
+        syncSolids();
+
+        Particle particle = new Particle();
+        particle.setPosition(0f, -0.5f);
+        particle.setVelocity(0f, -1f);
+        step();
+        assertThat(particle.getContactSolid()).isSameAs(floor);
+
+        Solids.destroySolid(floor);
+        syncSolids();
+
+        assertThatCode(particle::getContactEdge)
+            .as("the destroyed owner's block is gone; resolving must return no edge, not throw")
+            .doesNotThrowAnyException();
+        assertThat(particle.getContactSolid()).isNull();
+        assertThat(particle.getContactEdge()).isNull();
+    }
+
+    @Test
+    void steppingBeforeTheRebuildIgnoresADestroyedSolidsStaleEdgeRows() {
+        // destroySolid drops the solid's EdgeBlockRef immediately but leaves its rows in EdgeTable
+        // until the next syncSolids. Main.logic() syncs before it steps, so the game never steps in
+        // that window - this pins that the ordering is not load-bearing, the same way 01 did for
+        // reading contact before a rebuild.
+        Solid floor = floorSlab();
+        syncSolids();
+
+        Particle particle = new Particle();
+        particle.setPosition(0f, -0.5f);
+        particle.setVelocity(0f, -1f);
+        step();
+        assertThat(particle.getContactSolid()).isSameAs(floor);
+
+        Solids.destroySolid(floor);   // deliberately no syncSolids() before the step below
+
+        assertThatCode(this::step)
+            .as("a stale row whose owner has no EdgeBlockRef must not be resolved")
+            .doesNotThrowAnyException();
+        assertThat(particle.getContactSolid())
+            .as("a destroyed solid's leftover rows are not colliders")
+            .isNull();
+        assertThat(particle.getVy())
+            .as("the particle falls through the ghost floor instead of resting on it")
+            .isLessThan(0f);
+    }
+
+    private Solid floorSlab() {
+        Solid floor = Solids.createSolid();
+        floor.addVertex(new Vector2(-5f, -0.5f));
+        floor.addVertex(new Vector2(5f, -0.5f));
+        floor.addVertex(new Vector2(5f, -3f));
+        floor.addVertex(new Vector2(-5f, -3f));
+        return floor;
     }
 
 }

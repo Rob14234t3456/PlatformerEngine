@@ -7,7 +7,7 @@
 ## Context
 
 `CurveSolid` is the authoring-side sibling of
-[`Solid`](../../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java): an object
+[`Solid`](../../../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java): an object
 registered in `Solids`, bound to an ECS entity, holding a `position`/`velocity` and a base shape, with
 the same `shapeDirty` invalidation protocol. The base shape is a **closed piecewise cubic Bézier
 loop** — a cyclic sequence of segments where `P₃(i) == P₀(i+1)` and the last segment closes back onto
@@ -121,7 +121,7 @@ private boolean valid = false;
 ```
 
 The reason they live here rather than in the validator is the
-[`shapeDirty` invalidation protocol](../../docs/ideas/curve-solids/proposal.md#where-validation-runs):
+[`shapeDirty` invalidation protocol](../../ideas/curve-solids/proposal.md#where-validation-runs):
 validation is edit-time and load-time, never per-frame, and its result is cached on the solid and
 invalidated by the same edit that would change the answer. Wiring the flag now means
 [04](04-curve-validator.md) is purely the algorithm.

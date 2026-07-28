@@ -4,7 +4,7 @@
 
 ## Context
 
-[`PhysicsSystem.step`](../../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java)
+[`PhysicsSystem.step`](../../../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java)
 picks the winning edge by:
 
 ```java

@@ -1,6 +1,6 @@
 # Backlog — `CurveSolid` and level-editor groundwork
 
-Work breakdown for [docs/ideas/curve-solids/proposal.md](../docs/ideas/curve-solids/proposal.md).
+Work breakdown for [docs/ideas/curve-solids/proposal.md](../ideas/curve-solids/proposal.md).
 Each file below is one independently deliverable, independently reviewable piece of work with its own
 context, scope, definition of done, and implementation notes.
 
@@ -9,9 +9,9 @@ each item states its stage explicitly.
 
 | Folder | Proposal section | Status |
 |---|---|---|
-| [part-1/](part-1/) | [Part 1 — Level editor groundwork](../docs/ideas/curve-solids/proposal.md#part-1--level-editor-groundwork) | Approved — stages 0 and 1 |
-| [part-2/](part-2/) | [Part 2 — Curve physics](../docs/ideas/curve-solids/proposal.md#part-2--curve-physics) | Approved — stages 2 and 3 |
-| [part-3/](part-3/) | [Part 3 — Moving curve solids](../docs/ideas/curve-solids/proposal.md#part-3--moving-curve-solids-approval-open) | **Approval open** — do not start without a decision |
+| [part-1/](part-1/) | [Part 1 — Level editor groundwork](../ideas/curve-solids/proposal.md#part-1--level-editor-groundwork) | Approved — stages 0 and 1 |
+| [part-2/](part-2/) | [Part 2 — Curve physics](../ideas/curve-solids/proposal.md#part-2--curve-physics) | Approved — stages 2 and 3 |
+| [part-3/](part-3/) | [Part 3 — Moving curve solids](../ideas/curve-solids/proposal.md#part-3--moving-curve-solids-approval-open) | **Approval open** — do not start without a decision |
 
 ## Dependency order
 
@@ -65,15 +65,15 @@ flowchart TD
 
 - **Tests.** New behaviour is pinned by a test in the matching package under
   `core/src/test/java`. Anything touching global registries extends
-  [`testsupport.AcceptanceTest`](../core/src/test/java/testsupport/AcceptanceTest.java), which resets
+  [`testsupport.AcceptanceTest`](../../core/src/test/java/testsupport/AcceptanceTest.java), which resets
   `Solids`, `PhysicsWorld`, `Menus`, `Player` and mocks `Gdx.input` before each test.
 - **Hot path.** Nothing new gets added to `PhysicsSystem.step` that allocates per edge, and no
   validation runs per frame. See
-  [Where validation runs](../docs/ideas/curve-solids/proposal.md#where-validation-runs).
+  [Where validation runs](../ideas/curve-solids/proposal.md#where-validation-runs).
 - **Docs.** An item that changes documented behaviour updates the matching file under `docs/`
   in the same change. `docs/README.md`'s `ideas/` row currently points at the pre-move path
   `ideas/curve-solids.md` and should be corrected to `ideas/curve-solids/proposal.md` by whoever
   picks up the first item.
 - **Bug references.** `LE1`–`LE10` are the editor findings in
-  [Existing editor bugs](../docs/ideas/curve-solids/proposal.md#existing-editor-bugs). `#n` refers to
-  [docs/code-review-report.md](../docs/code-review-report.md).
+  [Existing editor bugs](../ideas/curve-solids/proposal.md#existing-editor-bugs). `#n` refers to
+  [docs/code-review-report.md](../code-review-report.md).

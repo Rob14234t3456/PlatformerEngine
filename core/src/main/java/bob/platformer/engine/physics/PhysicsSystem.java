@@ -53,6 +53,7 @@ public final class PhysicsSystem {
         float trajectoryEndY = y + displacement.y;
 
         int bestEdge = -1;
+        EdgeBlockRef bestBlock = null;
         float bestFraction = Float.POSITIVE_INFINITY;
         Vector2 bestPoint = new Vector2();
         Vector2 candidatePoint = new Vector2();
@@ -86,8 +87,20 @@ public final class PhysicsSystem {
                 : candidatePoint.dot(displacement) / displacement.len2();
 
             if (fraction < bestFraction) {
+                // A destroyed solid's rows survive in EdgeTable until the next syncSolids rebuild,
+                // but its EdgeBlockRef is already gone (Solids.destroySolid). Such a row is not a
+                // collider - the solid no longer exists - and resolving it below would NPE. Main
+                // syncs before it steps, so the game never reaches this state; the guard is here so
+                // that ordering is not load-bearing. Checked in this branch rather than per-edge:
+                // only a candidate that beats the current best pays for the lookup, and caching the
+                // block removes the one this method used to do after the loop.
+                EdgeBlockRef block = physicsWorld.world().get(edges.ownerEntity(edge), EdgeBlockRef.class);
+                if (block == null) {
+                    continue;
+                }
                 bestFraction = fraction;
                 bestEdge = edge;
+                bestBlock = block;
                 bestPoint.set(candidatePoint);
             }
         }
@@ -104,10 +117,7 @@ public final class PhysicsSystem {
             x = bestPoint.x;
             y = bestPoint.y;
 
-            int ownerEntity = edges.ownerEntity(bestEdge);
-            int indexInBlock = bestEdge - physicsWorld.world().get(ownerEntity, EdgeBlockRef.class).start;
-
-            particles.setContact(row, ownerEntity, indexInBlock);
+            particles.setContact(row, edges.ownerEntity(bestEdge), bestEdge - bestBlock.start);
         } else {
             particles.clearContact(row);
         }

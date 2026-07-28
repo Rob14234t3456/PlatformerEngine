@@ -11,7 +11,7 @@ Photoshop's path tool. A curve nobody can draw is worth nothing, which is why th
 any curve physics.
 
 An interactive reference implementation exists at
-[`docs/ideas/curve-solids/editor-mockup.html`](../../docs/ideas/curve-solids/editor-mockup.html) —
+[`docs/ideas/curve-solids/editor-mockup.html`](../../ideas/curve-solids/editor-mockup.html) —
 open it in a browser. It is the specification for the interaction and the visual language; where this
 document and the mockup disagree, the mockup is right about *feel* and this document is right about
 *engine integration*.

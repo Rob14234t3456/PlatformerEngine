@@ -89,8 +89,8 @@ this to keep save/load and editor indexing (`solids.get(0)`, `solids.get(1)`, ..
 rows. `Main.logic()` calls `syncSolids(Solids.getSolids())` once per frame, before stepping physics:
 
 - **Topology changed** - any solid's vertex count changed since the last sync (`Solid.addVertex`
-  marks it `shapeDirty`), or a solid was created/removed (`Solids.createSolid`/`clearSolids` mark
-  `PhysicsWorld` topology-dirty) - triggers a **full rebuild**: `EdgeTable` is cleared, then every
+  marks it `shapeDirty`), or a solid was created/removed (`Solids.createSolid`/`destroySolid`/
+  `clearSolids` mark `PhysicsWorld` topology-dirty) - triggers a **full rebuild**: `EdgeTable` is cleared, then every
   solid's edges are appended in list order via `Solid.getShape().getEdges()`, recording each solid's
   `[start, start+count)` block as its `EdgeBlockRef`.
 - **Otherwise**, only solids whose position actually moved since the last sync (checked against a
@@ -100,6 +100,15 @@ rows. `Main.logic()` calls `syncSolids(Solids.getSolids())` once per frame, befo
 Either way, this keeps `PhysicsSystem`'s per-frame sweep from ever calling `Solid.getShape()` (which
 used to deep-copy the whole polygon, per solid, **twice** per frame - once for collision, once for
 debug draw - see code-review-report.md #9) - the sweep only reads `EdgeTable` rows.
+
+**Destroying one solid is a full rebuild, deliberately.** `Solids.destroySolid` prunes the solid's
+remembered position, destroys its entity (taking its `SolidRef` and `EdgeBlockRef` with it), and just
+marks topology dirty - it does not compact `EdgeTable` in place. Compaction would mean shifting every
+later block, patching every `EdgeBlockRef`, and patching every particle's contact; the rebuild is
+`O(total edges)`, once, on an editor click, and is the path every vertex placement already exercises.
+The window between the destroy and that rebuild is the one state where an `EdgeTable` row's
+`ownerEntity` has no `EdgeBlockRef`: `PhysicsSystem` skips such a row instead of resolving it, so a
+`step()` before the next `syncSolids` neither throws nor collides with a solid that no longer exists.
 
 **The edge rows are a derived cache, so the invalidation protocol has to be airtight.** `Solid`
 therefore does *not* expose its `Polygon2`: the only way to change the shape is `addVertex`, which

@@ -5,7 +5,7 @@
 
 ## Context
 
-[`EditorMenu`](../../core/src/main/java/bob/platformer/engine/menu/levelEditor/EditorMenu.java) has a
+[`EditorMenu`](../../../core/src/main/java/bob/platformer/engine/menu/levelEditor/EditorMenu.java) has a
 single `boolean placeSolidMode` and one `MenuOption` that flips it. Left click appends a vertex,
 right click drops the in-progress reference. That is the whole editor.
 

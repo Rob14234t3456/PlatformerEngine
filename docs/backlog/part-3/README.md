@@ -1,7 +1,7 @@
 # Part 3 — Moving curve solids
 
 > **Approval open.** Nothing in this folder is committed to. It is written out for evaluation, per
-> the [proposal](../../docs/ideas/curve-solids/proposal.md#part-3--moving-curve-solids-approval-open).
+> the [proposal](../../ideas/curve-solids/proposal.md#part-3--moving-curve-solids-approval-open).
 > A static-only `CurveSolid` is a complete feature, and nothing in
 > [part-1](../part-1/) or [part-2](../part-2/) depends on any of this.
 
@@ -31,7 +31,7 @@ rotating surface can *do work on* the particle.
 
 **Validation costs nothing extra.** Rigid motion — translation plus rotation — is an isometry, so it
 preserves **every** invariant in
-[the table](../../docs/ideas/curve-solids/proposal.md#the-invariants) exactly: distances, reach,
+[the table](../../ideas/curve-solids/proposal.md#the-invariants) exactly: distances, reach,
 curvature, winding, simplicity. A `CurveSolid` validated once at edit time stays valid forever under
 rigid motion, and the validator never runs at runtime.
 
@@ -39,5 +39,5 @@ That is the strong argument for **restricting moving curve solids to rigid motio
 changes reach and curvature radius linearly, so C5 and C6 would need rechecking against the current
 scale; shape animation (moving control points over time) invalidates everything and puts the `O(n²)`
 validator on the per-frame path — precisely the thing that
-[forecloses GPU offload](../../docs/ideas/curve-solids/proposal.md#where-validation-runs). Rigid-only
+[forecloses GPU offload](../../ideas/curve-solids/proposal.md#where-validation-runs). Rigid-only
 is a cheap constraint to state and it protects the whole validation story.

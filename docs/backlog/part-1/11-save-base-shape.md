@@ -4,7 +4,7 @@
 
 ## Context
 
-[`LevelSaver`](../../core/src/main/java/bob/platformer/engine/files/LevelSaver.java) serialises
+[`LevelSaver`](../../../core/src/main/java/bob/platformer/engine/files/LevelSaver.java) serialises
 `solid.getShape()` — the **position-transformed** polygon — and `LevelLoader` reads those vertices
 straight back into a fresh `Solid` whose position is `(0, 0)`.
 

@@ -4,9 +4,9 @@
 
 ## Context
 
-[`FilesIOMenu`](../../core/src/main/java/bob/platformer/engine/menu/levelEditor/FilesIOMenu.java)
+[`FilesIOMenu`](../../../core/src/main/java/bob/platformer/engine/menu/levelEditor/FilesIOMenu.java)
 builds one "load level" button per entry in `Gdx.files.internal("levels")`, in its **constructor**.
-[`LevelSaver`](../../core/src/main/java/bob/platformer/engine/files/LevelSaver.java) writes to
+[`LevelSaver`](../../../core/src/main/java/bob/platformer/engine/files/LevelSaver.java) writes to
 `Gdx.files.local(...)`.
 
 Two compounding problems:

@@ -1,8 +1,8 @@
 # Part 2 — Curve physics
 
-Covers proposal [stage 2](../../docs/ideas/curve-solids/proposal.md#staging) (authoring, format and
+Covers proposal [stage 2](../../ideas/curve-solids/proposal.md#staging) (authoring, format and
 validation, with curves flattened into `EdgeTable` and **zero new physics code**) and
-[stage 3](../../docs/ideas/curve-solids/proposal.md#part-2--curve-physics) (the exact sweep and
+[stage 3](../../ideas/curve-solids/proposal.md#part-2--curve-physics) (the exact sweep and
 parameter-space contact — the actual mechanic).
 
 The split matters. Stage 2 is the bulk of the calendar time and carries almost no physics risk: by
@@ -28,11 +28,11 @@ differential test oracle.
 ## The one decision still open inside this part
 
 Whether `CurveTable` stores **cubics or baked quadratics**. See
-[the bake seam](../../docs/ideas/curve-solids/proposal.md#the-bake-seam-authoring-degree--table-degree).
+[the bake seam](../../ideas/curve-solids/proposal.md#the-bake-seam-authoring-degree--table-degree).
 Authoring is cubic either way and is settled; the table degree is decided in
 [08](08-curve-table-and-bake.md), and every item before it is written to be degree-agnostic. The
 recommendation is quadratics, on the strength of the
-[degree table](../../docs/ideas/curve-solids/proposal.md#circle-versus-curve-the-degree-question).
+[degree table](../../ideas/curve-solids/proposal.md#circle-versus-curve-the-degree-question).
 
 ## Landing order
 

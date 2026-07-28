@@ -10,7 +10,7 @@ a scalar cubic in closed form.
 
 Building it first, as pure geometry with no engine dependencies, means it can be tested exhaustively
 against analytic answers and property-based invariants before any of it is load-bearing. That matters
-disproportionately here, because [C3](../../docs/ideas/curve-solids/proposal.md#the-invariants)
+disproportionately here, because [C3](../../ideas/curve-solids/proposal.md#the-invariants)
 carries a nasty runtime hazard: a NaN reaching the sweep is silently discarded (`fraction <
 bestFraction` is `false` for NaN), and a NaN reaching a particle's position or velocity makes every
 subsequent comparison fail — the particle stops colliding with anything, permanently, with no error.
@@ -118,7 +118,7 @@ Bernstein form again, same reason.
 
 with `×` the 2D scalar cross `ax*by - ay*bx`. Guard `|B'|` against zero explicitly and return `0`
 (documented) rather than dividing — a cusp is a
-[C3](../../docs/ideas/curve-solids/proposal.md#the-invariants) violation that the validator is
+[C3](../../ideas/curve-solids/proposal.md#the-invariants) violation that the validator is
 supposed to have caught, and the geometry layer should not be the thing that crashes when it did not.
 
 Signed curvature (dropping the `| |` on the numerator) is worth exposing separately —
@@ -151,5 +151,5 @@ Do the solve in `double` internally and return `float`. The inputs are `float` a
 coinciding, i.e. the trajectory nearly **tangent** to the curve — is not a rare edge case here; it is
 the dominant case whenever a particle is sliding. `double` intermediates cost nothing on the CPU. The
 GPU story is different and is discussed in
-[what costs](../../docs/ideas/curve-solids/proposal.md#what-costs); the structural mitigation there is
+[what costs](../../ideas/curve-solids/proposal.md#what-costs); the structural mitigation there is
 [10](10-contact-advection.md), which means a grounded particle never re-solves the cubic at all.

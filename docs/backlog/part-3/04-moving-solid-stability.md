@@ -4,7 +4,7 @@
 
 ## Context
 
-[C5](../../docs/ideas/curve-solids/proposal.md#the-invariants) — reach `≥ δ`, no two boundary points
+[C5](../../ideas/curve-solids/proposal.md#the-invariants) — reach `≥ δ`, no two boundary points
 closer than `δ` except along the curve — is validated at edit time against a `δ` chosen to exceed the
 maximum per-frame **particle** displacement. That is sufficient for a static curve.
 
@@ -59,7 +59,7 @@ one frame, with `n` derived from the same inequality.
 
 - No design ceiling; a fast wheel just costs more.
 - Cost: `n` is data-dependent, which is the unbounded-loop shape the design has otherwise avoided for
-  [GPU reasons](../../docs/ideas/curve-solids/proposal.md#effect-on-gpu-offload-prospects). Cap `n`
+  [GPU reasons](../../ideas/curve-solids/proposal.md#effect-on-gpu-offload-prospects). Cap `n`
   and fall back to clamping.
 
 **Recommendation: A first, B only if A proves too restrictive in practice.** A is enforceable at edit

@@ -5,7 +5,7 @@
 
 ## Context
 
-[`Solid.logic()`](../../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java):
+[`Solid.logic()`](../../../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java):
 
 ```java
 public void logic() {

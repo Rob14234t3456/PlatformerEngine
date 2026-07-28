@@ -74,7 +74,7 @@ two lines instead of a polyline.
 ### Colour language
 
 White = live/provisional, per the
-[visual language table](../../docs/ideas/curve-solids/proposal.md#visual-language). Committed
+[visual language table](../../ideas/curve-solids/proposal.md#visual-language). Committed
 geometry stays whatever `Solids.draw` renders it as. The pen tool will add grey for committed
 in-progress geometry and green for the close affordance; do not introduce those here, since with only
 one preview colour in play the distinction has nothing to distinguish itself from.

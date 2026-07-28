@@ -20,7 +20,7 @@ runtime, neither produces a NaN or an exception, and both read as "the physics i
 
 Topology alone is not enough for a `float` engine on discrete timesteps, hence the metric invariants
 C5 and C6. The
-[full table](../../docs/ideas/curve-solids/proposal.md#the-invariants) is the spec for this item.
+[full table](../../ideas/curve-solids/proposal.md#the-invariants) is the spec for this item.
 
 ## Scope
 
@@ -39,7 +39,7 @@ C5 and C6. The
   [part-1/07](../part-1/07-winding-indicator.md) does for polygons — unambiguous for a simple loop,
   and friendlier than refusing.
 - Running any of this per frame. Ever. See
-  [where validation runs](../../docs/ideas/curve-solids/proposal.md#where-validation-runs): the
+  [where validation runs](../../ideas/curve-solids/proposal.md#where-validation-runs): the
   pairwise test is `O(n²)`, irregular and recursive, and keeping it off the per-frame path is what
   keeps GPU offload open.
 - Deciding δ and r_min's values empirically. Pick defensible defaults, expose them as constants, and

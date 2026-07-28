@@ -110,7 +110,7 @@ so the red overdraws them — no z-fighting concern with `ShapeType.Line`.
 Deliberately **unbounded**, as specified: a click anywhere targets *something*, possibly off-screen.
 The cursor-to-centroid line is what makes that legible before committing — if the line runs off the
 edge of the screen, the target is off-screen. This is called out as an
-[open question](../../docs/ideas/curve-solids/proposal.md#remaining-open-questions) in the proposal;
+[open question](../../ideas/curve-solids/proposal.md#remaining-open-questions) in the proposal;
 if it turns out to be annoying in use, adding a radius limit is a one-line follow-up and should be a
 separate item, not smuggled in now.
 

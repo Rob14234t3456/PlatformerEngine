@@ -15,7 +15,9 @@ import java.util.List;
 public class Solid {
 
     private static final float DEFAULT_FRICTION = .005f;
-    private static final int UNBOUND_ENTITY = -1;
+    // package-private rather than private so Solids.destroySolid can test against the constant
+    // instead of a magic -1 in a second file
+    static final int UNBOUND_ENTITY = -1;
 
     private final Vector2 position;
     private final Vector2 velocity;

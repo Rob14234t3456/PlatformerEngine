@@ -130,6 +130,14 @@ public final class PhysicsWorld {
     private void rebuildAllEdges(List<Solid> solids) {
         edges.clear();
         for (Solid solid : solids) {
+            if (solid.getEntity() < 0) {
+                // an unregistered solid has no entity to key its block or its rows' ownerEntity on;
+                // writing it anyway would put an EdgeBlockRef in the component store at the -1
+                // sentinel and hand every particle that hit those rows a contact owner that reads as
+                // "airborne". Solids.getSolids() is built from entities carrying a SolidRef, so this
+                // is unreachable for the only list the engine syncs - it guards hand-built lists.
+                continue;
+            }
             List<Line2> solidEdges = solid.getShape().getEdges();
             int start = edges.rowCount();
             for (Line2 edge : solidEdges) {

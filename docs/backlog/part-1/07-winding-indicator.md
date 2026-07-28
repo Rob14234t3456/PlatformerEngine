@@ -5,7 +5,7 @@
 
 ## Context
 
-[`PhysicsSystem.step`](../../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java)
+[`PhysicsSystem.step`](../../../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java)
 accepts a hit only from the correctly wound side:
 
 ```java
@@ -22,7 +22,7 @@ corrects it, and the symptom ("the player falls through this one platform") read
 rather than as invalid authoring.
 
 This is the largest usability defect in the editor as it stands. It is also the exact polygon
-analogue of curve invariant [C4](../../docs/ideas/curve-solids/proposal.md#the-invariants), so fixing
+analogue of curve invariant [C4](../../ideas/curve-solids/proposal.md#the-invariants), so fixing
 it now builds the affordance curves will need and gives the validator a tested primitive to start
 from.
 
@@ -48,7 +48,7 @@ from.
 
 - `Polygon2.signedArea()` exists, tested in `Polygon2Test`, with the sign convention documented
   against the engine's y-**up** world space: a **clockwise** polygon has **negative** signed area.
-  (The [mockup](../../docs/ideas/curve-solids/editor-mockup.html) uses the opposite comparison
+  (The [mockup](../../ideas/curve-solids/editor-mockup.html) uses the opposite comparison
   because canvas y is down — do not copy its `> 0` test without flipping it.)
 - `Polygon2.isClockwise()` and `Polygon2.reverse()`.
 - While the polygon tool has ≥3 vertices placed, the menu status line reads `CW ✓` or

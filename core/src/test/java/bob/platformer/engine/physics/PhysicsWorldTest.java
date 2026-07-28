@@ -117,6 +117,41 @@ class PhysicsWorldTest {
     }
 
     @Test
+    void destroySolidRebuildsTheEdgeTableWithoutTheDestroyedSolidsRows() {
+        Solid a = Solids.createSolid();
+        a.addVertex(new Vector2(0f, 0f));
+        a.addVertex(new Vector2(1f, 0f));
+
+        Solid b = Solids.createSolid();
+        b.addVertex(new Vector2(4f, 0f));
+        b.addVertex(new Vector2(5f, 0f));
+        b.addVertex(new Vector2(5f, 1f));
+
+        Solid c = Solids.createSolid();
+        c.addVertex(new Vector2(8f, 0f));
+        c.addVertex(new Vector2(9f, 0f));
+
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.syncSolids(Solids.getInstance().getSolids());
+        int destroyedEntity = a.getEntity();
+
+        Solids.destroySolid(a);
+        physicsWorld.syncSolids(Solids.getInstance().getSolids());
+
+        // b slides down to the front of the table and c follows it: the rebuild re-appends from the
+        // now-shorter solid list rather than compacting in place, so every block is recomputed
+        EdgeBlockRef bBlock = physicsWorld.world().get(b.getEntity(), EdgeBlockRef.class);
+        assertThat(bBlock.start).isEqualTo(0);
+        assertEdgeTableMatchesShape(physicsWorld, b);
+        assertEdgeTableMatchesShape(physicsWorld, c);
+        assertThat(physicsWorld.edges().rowCount()).isEqualTo(5);
+        for (int row = 0; row < physicsWorld.edges().rowCount(); row++) {
+            assertThat(physicsWorld.edges().ownerEntity(row)).isNotEqualTo(destroyedEntity);
+        }
+        assertThat(physicsWorld.world().get(destroyedEntity, EdgeBlockRef.class)).isNull();
+    }
+
+    @Test
     void forgetSolidRemovesTheEntitysRememberedPosition() {
         Solid solid = Solids.createSolid();
         solid.addVertex(new Vector2(0f, 0f));

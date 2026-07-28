@@ -5,10 +5,10 @@
 
 ## Context
 
-[`ParticleTable`](../../core/src/main/java/bob/platformer/engine/physics/ParticleTable.java) stores a
+[`ParticleTable`](../../../core/src/main/java/bob/platformer/engine/physics/ParticleTable.java) stores a
 particle's contact as `contactEdgeRow` — an **absolute row index** into the shared
-[`EdgeTable`](../../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java).
-[`PhysicsWorld.rebuildAllEdges`](../../core/src/main/java/bob/platformer/engine/physics/PhysicsWorld.java)
+[`EdgeTable`](../../../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java).
+[`PhysicsWorld.rebuildAllEdges`](../../../core/src/main/java/bob/platformer/engine/physics/PhysicsWorld.java)
 calls `edges.clear()` and re-appends every solid's edges from scratch, and never touches any
 particle's contact row. Every topology change — placing a vertex, creating a solid, loading a level —
 runs exactly that rebuild.

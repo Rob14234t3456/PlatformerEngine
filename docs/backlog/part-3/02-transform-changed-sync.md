@@ -42,7 +42,7 @@ concrete defect this item exists to prevent.
 - **Scaling.** Explicitly excluded, and this is a decision, not an omission: rigid motion is an
   isometry and preserves every invariant exactly, so a `CurveSolid` validated once at edit time stays
   valid forever. Scaling changes reach and curvature radius linearly, so
-  [C5 and C6](../../docs/ideas/curve-solids/proposal.md#the-invariants) would need rechecking against
+  [C5 and C6](../../ideas/curve-solids/proposal.md#the-invariants) would need rechecking against
   the current scale. Rigid-only is a cheap constraint to state and it protects the whole validation
   story.
 - Shape animation (moving control points over time). Same reasoning, harder: it invalidates

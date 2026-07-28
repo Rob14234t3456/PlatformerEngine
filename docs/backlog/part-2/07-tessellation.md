@@ -7,7 +7,7 @@
 
 This is the item that makes curves **playable with zero new physics code**. A `CurveSolid` is
 tessellated into line segments and appended to the existing
-[`EdgeTable`](../../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java), where the
+[`EdgeTable`](../../../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java), where the
 existing sweep collides with it like any other edge. Everything authored in
 [05](05-pen-tool.md) becomes real geometry immediately, and the entire stage-2 body of work —
 authoring, format, validation — can be finished and used before a single line of curve math enters
@@ -76,7 +76,7 @@ static boolean isFlatEnough(CubicSegment s, float tolerance) {
 If flat enough, emit the chord; otherwise split at `t = 0.5` with de Casteljau and recurse. Cap the
 recursion depth (8 is generous — that is 256 segments from one cubic) and emit the chord at the cap
 regardless, so a pathological segment cannot produce unbounded output. That cap is a safety net for a
-[C3](../../docs/ideas/curve-solids/proposal.md#the-invariants) violation the validator should have
+[C3](../../ideas/curve-solids/proposal.md#the-invariants) violation the validator should have
 caught, not a tuning parameter.
 
 De Casteljau split at `t`:

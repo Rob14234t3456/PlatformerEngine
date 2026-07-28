@@ -22,7 +22,7 @@ PlatformerEngine is a small [libGDX](https://libgdx.com/) 2D platformer prototyp
 | [level-format-and-io.md](level-format-and-io.md) | The `solids.csv` format, save/load flows |
 | [build-and-modules.md](build-and-modules.md) | Gradle module layout, build & run commands, asset pipeline |
 | [code-review-report.md](code-review-report.md) | Known bugs and architectural smells found while documenting the codebase |
-| [ideas/](ideas/) | Design notes for features that are **proposed, not implemented** — see [ideas/curve-solids/proposal.md](ideas/curve-solids/proposal.md), with the work broken down under [backlog/](../backlog/) |
+| [ideas/](ideas/) | Design notes for features that are **proposed, not implemented** — see [ideas/curve-solids/proposal.md](ideas/curve-solids/proposal.md), with the work broken down under [backlog/](backlog/) |
 
 ## Quick orientation
 

@@ -4,16 +4,16 @@
 
 ## Context
 
-[`PhysicsWorld.lastSyncedPosition`](../../core/src/main/java/bob/platformer/engine/physics/PhysicsWorld.java)
+[`PhysicsWorld.lastSyncedPosition`](../../../core/src/main/java/bob/platformer/engine/physics/PhysicsWorld.java)
 is a `Map<Integer, Vector2>` remembering where each solid was at its last sync. It is what
 `positionChanged(solid)` consults to decide whether `rewriteBlock` needs to run.
 
-[`Solids.clearSolids()`](../../core/src/main/java/bob/platformer/engine/objects/solids/Solids.java)
+[`Solids.clearSolids()`](../../../core/src/main/java/bob/platformer/engine/objects/solids/Solids.java)
 destroys every solid entity but leaves every entry in that map, so it grows by one entry per solid
 ever created, for the process lifetime — every level load leaks the previous level's entries. On its
 own that is a small leak.
 
-The sharper edge is aliasing. [`World.clear()`](../../core/src/main/java/bob/platformer/engine/ecs/World.java)
+The sharper edge is aliasing. [`World.clear()`](../../../core/src/main/java/bob/platformer/engine/ecs/World.java)
 resets `nextEntity` to `0`, so entity ids **are** reused. A reused id inheriting a stale remembered
 position makes `positionChanged` wrongly return `false`, and that solid's edge rows never get
 written — a solid that is in the list, has a shape, and silently has no collision.

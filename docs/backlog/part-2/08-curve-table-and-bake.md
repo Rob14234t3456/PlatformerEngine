@@ -12,12 +12,12 @@ from here the sweep reads curve rows directly.
 This item **decides the one question the proposal deliberately left open**: whether `CurveTable`
 stores cubics or baked quadratics. Authoring stays cubic either way — that decision is settled and
 irreversible-by-design, because
-[the bake seam](../../docs/ideas/curve-solids/proposal.md#the-bake-seam-authoring-degree--table-degree)
+[the bake seam](../../ideas/curve-solids/proposal.md#the-bake-seam-authoring-degree--table-degree)
 decouples the two. The engine already demonstrates the pattern: `Solid` authors a `Polygon2` and
 `syncSolids` bakes it into `EdgeTable` rows; nothing on the hot path ever sees the authored form.
 
 The recommendation is **quadratics**, on the strength of the
-[degree table](../../docs/ideas/curve-solids/proposal.md#circle-versus-curve-the-degree-question):
+[degree table](../../ideas/curve-solids/proposal.md#circle-versus-curve-the-degree-question):
 the operative degree is not circle-vs-curve intersection but **closest point on the curve**, which is
 a cubic (Cardano — the same solver the sweep already needs) for a quadratic segment and a quintic
 (Abel–Ruffini, no closed form, unbounded iteration) for a cubic one. Quadratics also delete the
@@ -53,7 +53,7 @@ root solver.
   eightfold. The proposal's estimate is **two to four quadratics per authored cubic** at level scale,
   against 8–32 line segments for comparable smoothness. Check the exact single-quadratic error bound
   against the reference literature rather than taking it from the proposal.
-- The proposal's [remaining open questions](../../docs/ideas/curve-solids/proposal.md#remaining-open-questions)
+- The proposal's [remaining open questions](../../ideas/curve-solids/proposal.md#remaining-open-questions)
   section is updated to record the answer.
 
 ### The table
@@ -70,7 +70,7 @@ Stride 7 if the bake targets quadratics (six control floats plus friction).
   segment around the loop. `nextRow` is what makes the slide work in
   [10](10-contact-advection.md); without it, rolling off the end of a segment has nowhere to go.
 - Allocated through the same
-  [`FloatBufferAllocator`](../../core/src/main/java/bob/platformer/engine/physics/store/FloatBufferAllocator.java)
+  [`FloatBufferAllocator`](../../../core/src/main/java/bob/platformer/engine/physics/store/FloatBufferAllocator.java)
   seam, so `DIRECT_NATIVE` uploads it identically.
 - `CurveTableTest` mirroring whatever `EdgeTable` has: row round-trip, `clear()`, `nextRow` forming
   a cycle over a closed loop.

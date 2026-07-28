@@ -1,7 +1,7 @@
 # Part 1 — Level editor groundwork
 
-Covers proposal [stage 0](../../docs/ideas/curve-solids/proposal.md#staging) (fix what is broken) and
-[stage 1](../../docs/ideas/curve-solids/proposal.md#the-delete-tool) (the delete tool). No curve code
+Covers proposal [stage 0](../../ideas/curve-solids/proposal.md#staging) (fix what is broken) and
+[stage 1](../../ideas/curve-solids/proposal.md#the-delete-tool) (the delete tool). No curve code
 lands here — the point is that by the end of Part 1 the editor is a tool you can safely author with,
 and the delete/pick/highlight machinery the pen tool reuses exists.
 
