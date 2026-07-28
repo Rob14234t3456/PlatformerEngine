@@ -21,6 +21,9 @@ import static org.assertj.core.api.Assertions.within;
  * what {@code Solid.getShape().getEdges()} would produce directly, for both a static solid and one
  * that moves between syncs (an {@link OscillatingSquare}). This is what proves the data model didn't
  * change collision behaviour before the sweep itself (PhysicsSystem) is switched over to read it.
+ *
+ * <p>Also pins {@code lastSyncedPosition} lifecycle: {@code forgetSolid} and the aliasing hazard a
+ * recycled entity id would otherwise create for {@code positionChanged}.
  */
 class PhysicsWorldTest {
 
@@ -111,6 +114,56 @@ class PhysicsWorldTest {
 
         assertThat(physicsWorld.edges().x1(0)).isCloseTo(x1Before, within(1e-6f));
         assertThat(physicsWorld.edges().rowCount()).isEqualTo(2);
+    }
+
+    @Test
+    void forgetSolidRemovesTheEntitysRememberedPosition() {
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.syncSolids(Solids.getInstance().getSolids());
+        int entity = solid.getEntity();
+
+        physicsWorld.forgetSolid(entity);
+
+        assertThat(physicsWorld.hasRememberedPosition(entity)).isFalse();
+    }
+
+    @Test
+    void positionChangedIsNotFooledByAStaleEntryFromARecycledEntityId() {
+        Solid a = Solids.createSolid();
+        a.addVertex(new Vector2(0f, 0f));
+        a.addVertex(new Vector2(1f, 0f));
+        a.getPosition().set(3f, 3f);
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.syncSolids(Solids.getInstance().getSolids());
+
+        Solids.clearSolids();
+        physicsWorld.world().clear();
+
+        Solid b = Solids.createSolid();
+        b.addVertex(new Vector2(0f, 0f));
+        b.addVertex(new Vector2(1f, 0f));
+        b.getPosition().set(3f, 3f);
+        // b has never been through syncSolids, so its shapeDirty flag would force a full rebuild
+        // (which unconditionally repairs the map) - call positionChanged/rewriteBlock directly to
+        // exercise the per-solid rewrite path a solid can only reach after that first rebuild, with
+        // a manually-installed block of wrong placeholder rows standing in for a stale prior life.
+        // The table is cleared first so the block's rows are unambiguously the placeholders, not
+        // leftovers from a's real sync.
+        List<Line2> bEdges = b.getShape().getEdges();
+        physicsWorld.edges().clear();
+        physicsWorld.world().set(b.getEntity(), new EdgeBlockRef(0, bEdges.size()));
+        for (int i = 0; i < bEdges.size(); i++) {
+            physicsWorld.edges().addEdge(0f, 0f, 0f, 0f, b.getFriction(), b.getEntity());
+        }
+
+        boolean changed = physicsWorld.positionChanged(b);
+        assertThat(changed).isTrue();   // only true because forgetSolid pruned entity 0's stale entry
+        physicsWorld.rewriteBlock(b);
+
+        assertEdgeTableMatchesShape(physicsWorld, b);
     }
 
     private void assertEdgeTableMatchesShape(PhysicsWorld physicsWorld, Solid solid) {

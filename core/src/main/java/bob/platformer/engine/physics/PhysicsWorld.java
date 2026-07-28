@@ -69,6 +69,18 @@ public final class PhysicsWorld {
     }
 
     /**
+     * Drops a destroyed solid's remembered sync position, so a recycled entity id cannot inherit it.
+     */
+    public void forgetSolid(int entity) {
+        lastSyncedPosition.remove(entity);
+    }
+
+    /** Test-visible only: whether {@code entity} has a remembered sync position. */
+    public boolean hasRememberedPosition(int entity) {
+        return lastSyncedPosition.containsKey(entity);
+    }
+
+    /**
      * Steps every registered particle row once. Delegates to {@link PhysicsSystem#stepAll}.
      */
     public void step(float delta) {
@@ -130,7 +142,7 @@ public final class PhysicsWorld {
         }
     }
 
-    private void rewriteBlock(Solid solid) {
+    void rewriteBlock(Solid solid) {
         EdgeBlockRef block = world.get(solid.getEntity(), EdgeBlockRef.class);
         List<Line2> solidEdges = solid.getShape().getEdges();
         for (int i = 0; i < block.count; i++) {
@@ -141,7 +153,7 @@ public final class PhysicsWorld {
         rememberPosition(solid);
     }
 
-    private boolean positionChanged(Solid solid) {
+    boolean positionChanged(Solid solid) {
         Vector2 last = lastSyncedPosition.get(solid.getEntity());
         return last == null || !last.epsilonEquals(solid.getPosition());
     }

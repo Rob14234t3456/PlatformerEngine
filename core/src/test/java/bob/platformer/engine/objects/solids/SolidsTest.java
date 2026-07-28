@@ -3,6 +3,7 @@ package bob.platformer.engine.objects.solids;
 import bob.platformer.engine.ecs.SolidRef;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Vector2;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
 
@@ -36,6 +37,21 @@ class SolidsTest extends AcceptanceTest {
         Solids.clearSolids();
 
         assertThat(Solids.getInstance().getSolids()).isEmpty();
+    }
+
+    @Test
+    void clearSolidsForgetsDestroyedSolidsRememberedPositions() {
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.getPosition().set(3f, 3f);
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.syncSolids(Solids.getInstance().getSolids());
+        int entity = solid.getEntity();
+
+        Solids.clearSolids();
+
+        assertThat(physicsWorld.hasRememberedPosition(entity)).isFalse();
     }
 
     @Test

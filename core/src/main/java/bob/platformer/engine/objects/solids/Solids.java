@@ -34,11 +34,13 @@ public final class Solids {
     }
 
     public static void clearSolids() {
-        IntArray entities = PhysicsWorld.getInstance().world().entitiesWith(SolidRef.class);
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        IntArray entities = physicsWorld.world().entitiesWith(SolidRef.class);
         for (int i = 0; i < entities.size; i++) {
-            PhysicsWorld.getInstance().world().destroyEntity(entities.get(i));
+            physicsWorld.forgetSolid(entities.get(i));
+            physicsWorld.world().destroyEntity(entities.get(i));
         }
-        PhysicsWorld.getInstance().markTopologyDirty();
+        physicsWorld.markTopologyDirty();
     }
 
     public static Solid createSolid() {
