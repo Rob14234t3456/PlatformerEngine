@@ -19,8 +19,8 @@ class SolidTest extends AcceptanceTest {
     @Test
     void getShapeReturnsBaseShapeTransformedByPosition() {
         Solid solid = new Solid();
-        solid.getBaseShape().addVertex(new Vector2(0f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
         solid.getPosition().set(5f, 7f);
 
         List<Vector2> shapeVertices = solid.getShape().getVertices();
@@ -34,12 +34,12 @@ class SolidTest extends AcceptanceTest {
     @Test
     void mutatingTheReturnedShapeDoesNotAffectTheBaseShape() {
         Solid solid = new Solid();
-        solid.getBaseShape().addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(0f, 0f));
         solid.getPosition().set(5f, 7f);
 
         solid.getShape().getVertices().get(0).add(100f, 100f);
 
-        Vector2 baseVertex = solid.getBaseShape().getVertices().get(0);
+        Vector2 baseVertex = solid.getBaseVertices().get(0);
         assertThat(baseVertex.x).isCloseTo(0f, within(0.0001f));
         assertThat(baseVertex.y).isCloseTo(0f, within(0.0001f));
     }
@@ -59,9 +59,9 @@ class SolidTest extends AcceptanceTest {
     @Test
     void drawDebugDrawsOneLinePerEdge() {
         Solid solid = new Solid();
-        solid.getBaseShape().addVertex(new Vector2(0f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 1f));
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
 
         solid.drawDebug(shapeRenderer);

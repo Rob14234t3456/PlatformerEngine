@@ -63,8 +63,8 @@ class FilesIOMenuTest extends AcceptanceTest {
     void saveLevelOptionWritesTheCurrentSolidsToFile() {
         FilesIOMenu filesIOMenu = new FilesIOMenu();
         Solid solid = Solids.createSolid();
-        solid.getBaseShape().addVertex(new Vector2(1f, 1f));
-        solid.getBaseShape().addVertex(new Vector2(2f, 2f));
+        solid.addVertex(new Vector2(1f, 1f));
+        solid.addVertex(new Vector2(2f, 2f));
 
         MenuOption saveOption = filesIOMenu.getPointedOption();
         assertThat(saveOption.displayText().get()).isEqualTo("Save Level");

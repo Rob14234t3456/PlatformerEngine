@@ -23,11 +23,11 @@ class LevelLoaderTest extends AcceptanceTest {
         List<Solid> solids = Solids.getInstance().getSolids();
         assertThat(solids).hasSize(2);
 
-        List<Vector2> rectangleVertices = solids.get(0).getBaseShape().getVertices();
+        List<Vector2> rectangleVertices = solids.get(0).getBaseVertices();
         assertThat(rectangleVertices).containsExactly(
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1.5f), new Vector2(3.5f, 1.5f), new Vector2(3.5f, 0.5f));
 
-        List<Vector2> triangleVertices = solids.get(1).getBaseShape().getVertices();
+        List<Vector2> triangleVertices = solids.get(1).getBaseVertices();
         assertThat(triangleVertices).containsExactly(
             new Vector2(1.0f, 2.0f), new Vector2(2.0f, 4.0f), new Vector2(3.0f, 2.0f));
     }
@@ -35,9 +35,9 @@ class LevelLoaderTest extends AcceptanceTest {
     @Test
     void loadLevelByNameRoundTripsWhatWasJustSaved() {
         Solid solid = Solids.createSolid();
-        solid.getBaseShape().addVertex(new Vector2(0f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 1f));
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
 
         LevelSaver.saveSolidsToFile("bug2-level", Solids.getInstance().getSolids());
 
@@ -46,24 +46,24 @@ class LevelLoaderTest extends AcceptanceTest {
 
         List<Solid> loaded = Solids.getInstance().getSolids();
         assertThat(loaded).hasSize(1);
-        assertThat(loaded.get(0).getBaseShape().getVertices())
+        assertThat(loaded.get(0).getBaseVertices())
             .containsExactly(new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f));
     }
 
     @Test
     void aZeroVertexSolidInTheMiddleOfTheListDoesNotBreakTheRoundTrip() {
         Solid solidA = Solids.createSolid();
-        solidA.getBaseShape().addVertex(new Vector2(0f, 0f));
-        solidA.getBaseShape().addVertex(new Vector2(1f, 0f));
-        solidA.getBaseShape().addVertex(new Vector2(1f, 1f));
+        solidA.addVertex(new Vector2(0f, 0f));
+        solidA.addVertex(new Vector2(1f, 0f));
+        solidA.addVertex(new Vector2(1f, 1f));
 
         Solids.createSolid();
 
         Solid solidC = Solids.createSolid();
-        solidC.getBaseShape().addVertex(new Vector2(2f, 2f));
-        solidC.getBaseShape().addVertex(new Vector2(3f, 2f));
-        solidC.getBaseShape().addVertex(new Vector2(3f, 3f));
-        solidC.getBaseShape().addVertex(new Vector2(2f, 3f));
+        solidC.addVertex(new Vector2(2f, 2f));
+        solidC.addVertex(new Vector2(3f, 2f));
+        solidC.addVertex(new Vector2(3f, 3f));
+        solidC.addVertex(new Vector2(2f, 3f));
 
         LevelSaver.saveSolidsToFile("bug1-level", Solids.getInstance().getSolids());
 
@@ -73,9 +73,9 @@ class LevelLoaderTest extends AcceptanceTest {
 
         List<Solid> loaded = Solids.getInstance().getSolids();
         assertThat(loaded).hasSize(2);
-        assertThat(loaded.get(0).getBaseShape().getVertices())
+        assertThat(loaded.get(0).getBaseVertices())
             .containsExactly(new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f));
-        assertThat(loaded.get(1).getBaseShape().getVertices())
+        assertThat(loaded.get(1).getBaseVertices())
             .containsExactly(new Vector2(2f, 2f), new Vector2(3f, 2f), new Vector2(3f, 3f), new Vector2(2f, 3f));
     }
 

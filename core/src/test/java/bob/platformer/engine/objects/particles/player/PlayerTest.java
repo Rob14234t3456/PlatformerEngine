@@ -1,7 +1,8 @@
 package bob.platformer.engine.objects.particles.player;
 
-import bob.platformer.engine.objects.particles.Particle;
+import bob.platformer.engine.objects.solids.Solid;
 import bob.platformer.engine.objects.solids.Solids;
+import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.graphics.g2d.Animation;
@@ -12,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
 import testsupport.FakeAnimationSource;
-import util.geometry.Line2;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.data.Offset.offset;
@@ -32,6 +32,20 @@ class PlayerTest extends AcceptanceTest {
         when(Gdx.graphics.getDeltaTime()).thenReturn(DELTA);
     }
 
+    /**
+     * Simulates "this player is already resting on {@code solid}, along the edge from
+     * {@code edgeStart} to {@code edgeEnd}" without running a real collision sweep - these tests are
+     * about controls()/jump()'s response to a given contact, not about the sweep itself (that's
+     * ParticleTest's job). Registers a synthetic edge owned by {@code solid} and points the player's
+     * row at it directly, the same join (contact-edge-row -> owner-entity -> SolidRef) the real
+     * sweep uses.
+     */
+    private void putOnEdge(Player player, Solid solid, Vector2 edgeStart, Vector2 edgeEnd) {
+        int edgeRow = PhysicsWorld.getInstance().edges()
+            .addEdge(edgeStart.x, edgeStart.y, edgeEnd.x, edgeEnd.y, 0f, solid.getEntity());
+        PhysicsWorld.getInstance().particles().setContactEdgeRow(player.getRow(), edgeRow);
+    }
+
     @Test
     void movingLeftWhenUngroundedAppliesSimpleVelocityChange() {
         Player player = Player.createForTesting(new FakeAnimationSource());
@@ -39,8 +53,8 @@ class PlayerTest extends AcceptanceTest {
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(-player.MOVE_SPEED * DELTA, offset(0.01f));
-        assertThat(player.velocity.y).isCloseTo(0f, offset(0.01f));
+        assertThat(player.getVx()).isCloseTo(-player.MOVE_SPEED * DELTA, offset(0.01f));
+        assertThat(player.getVy()).isCloseTo(0f, offset(0.01f));
     }
 
     @Test
@@ -50,47 +64,47 @@ class PlayerTest extends AcceptanceTest {
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(player.MOVE_SPEED * DELTA, offset(0.01f));
-        assertThat(player.velocity.y).isCloseTo(0f, offset(0.01f));
+        assertThat(player.getVx()).isCloseTo(player.MOVE_SPEED * DELTA, offset(0.01f));
+        assertThat(player.getVy()).isCloseTo(0f, offset(0.01f));
     }
 
     @Test
     void movingLeftWhenGroundedProjectsAlongSolidEdge() {
         Player player = Player.createForTesting(new FakeAnimationSource());
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(0, 1));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(0, 1));
         when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_LEFT)).thenReturn(true);
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(0f, offset(0.01f));
-        assertThat(player.velocity.y).isCloseTo(-1f, offset(0.01f));
+        assertThat(player.getVx()).isCloseTo(0f, offset(0.01f));
+        assertThat(player.getVy()).isCloseTo(-1f, offset(0.01f));
     }
 
     @Test
     void movingRightWhenGroundedProjectsAlongSolidEdge() {
         Player player = Player.createForTesting(new FakeAnimationSource());
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(0, 1));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(0, 1));
         when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_RIGHT)).thenReturn(true);
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(0f, offset(0.01f));
-        assertThat(player.velocity.y).isCloseTo(1f, offset(0.01f));
+        assertThat(player.getVx()).isCloseTo(0f, offset(0.01f));
+        assertThat(player.getVy()).isCloseTo(1f, offset(0.01f));
     }
 
     @Test
     void jumpWithNoDirectionalInputAppliesJumpSpeedAlongSolidNormal() {
         Player player = Player.createForTesting(new FakeAnimationSource());
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(1, 0));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyJustPressed(player.CONTROL_MOVE_JUMP)).thenReturn(true);
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(0f, offset(0.02f));
-        assertThat(player.velocity.y).isCloseTo(player.JUMP_SPEED, offset(0.02f));
+        assertThat(player.getVx()).isCloseTo(0f, offset(0.02f));
+        assertThat(player.getVy()).isCloseTo(player.JUMP_SPEED, offset(0.02f));
     }
 
     @Test
@@ -101,15 +115,15 @@ class PlayerTest extends AcceptanceTest {
         // ~= (2.329, 8.693), plus a .15f carry-over of the pre-jump velocity (0.15, 0):
         // total x = 1 + 2.329 + 0.15 = 3.479, total y = 0 + 8.693 + 0 = 8.693
         Player player = Player.createForTesting(new FakeAnimationSource());
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(1, 0));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyJustPressed(player.CONTROL_MOVE_JUMP)).thenReturn(true);
         when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_RIGHT)).thenReturn(true);
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(3.479f, offset(0.02f));
-        assertThat(player.velocity.y).isCloseTo(8.693f, offset(0.02f));
+        assertThat(player.getVx()).isCloseTo(3.479f, offset(0.02f));
+        assertThat(player.getVy()).isCloseTo(8.693f, offset(0.02f));
     }
 
     @Test
@@ -117,15 +131,15 @@ class PlayerTest extends AcceptanceTest {
         // mirror image of the RIGHT case above: moveLeftAlongSolid gives a pre-jump velocity of
         // (-1,0), and the jump vector is rotated +15 degrees instead of -15, flipping the sign of x
         Player player = Player.createForTesting(new FakeAnimationSource());
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(1, 0));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyJustPressed(player.CONTROL_MOVE_JUMP)).thenReturn(true);
         when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_LEFT)).thenReturn(true);
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(-3.479f, offset(0.02f));
-        assertThat(player.velocity.y).isCloseTo(8.693f, offset(0.02f));
+        assertThat(player.getVx()).isCloseTo(-3.479f, offset(0.02f));
+        assertThat(player.getVy()).isCloseTo(8.693f, offset(0.02f));
     }
 
     @Test
@@ -135,8 +149,8 @@ class PlayerTest extends AcceptanceTest {
 
         player.controls();
 
-        assertThat(player.velocity.x).isCloseTo(0f, offset(0.01f));
-        assertThat(player.velocity.y).isCloseTo(0f, offset(0.01f));
+        assertThat(player.getVx()).isCloseTo(0f, offset(0.01f));
+        assertThat(player.getVy()).isCloseTo(0f, offset(0.01f));
     }
 
     @Test
@@ -145,8 +159,8 @@ class PlayerTest extends AcceptanceTest {
         when(animationSource.getAnimation(any(PlayerStates.class)))
             .thenReturn(new Animation<>(0.15f, new TextureRegion()));
         Player player = Player.createForTesting(animationSource);
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(1, 0));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
 
         player.controls();
         player.draw(mock(Batch.class));
@@ -160,8 +174,8 @@ class PlayerTest extends AcceptanceTest {
         when(animationSource.getAnimation(any(PlayerStates.class)))
             .thenReturn(new Animation<>(0.15f, new TextureRegion()));
         Player player = Player.createForTesting(animationSource);
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(1, 0));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_LEFT)).thenReturn(true);
 
         player.controls();
@@ -176,8 +190,8 @@ class PlayerTest extends AcceptanceTest {
         when(animationSource.getAnimation(any(PlayerStates.class)))
             .thenReturn(new Animation<>(0.15f, new TextureRegion()));
         Player player = Player.createForTesting(animationSource);
-        Particle.onSolid = Solids.createSolid();
-        player.onSolidEdge = new Line2(new Vector2(0, 0), new Vector2(1, 0));
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_RIGHT)).thenReturn(true);
 
         player.controls();
@@ -192,7 +206,7 @@ class PlayerTest extends AcceptanceTest {
         when(animationSource.getAnimation(any(PlayerStates.class)))
             .thenReturn(new Animation<>(0.15f, new TextureRegion()));
         Player player = Player.createForTesting(animationSource);
-        player.velocity.set(0f, 5f);
+        player.setVelocity(0f, 5f);
 
         player.controls();
         player.draw(mock(Batch.class));
@@ -206,12 +220,31 @@ class PlayerTest extends AcceptanceTest {
         when(animationSource.getAnimation(any(PlayerStates.class)))
             .thenReturn(new Animation<>(0.15f, new TextureRegion()));
         Player player = Player.createForTesting(animationSource);
-        player.velocity.set(0f, -5f);
+        player.setVelocity(0f, -5f);
 
         player.controls();
         player.draw(mock(Batch.class));
 
         verify(animationSource).getAnimation(PlayerStates.FALLING);
+    }
+
+    @Test
+    void inputIsVisibleToAWorldLevelPhysicsStep() {
+        // Regression: Main.logic() steps every particle row at once via PhysicsWorld.step(), not via
+        // Particle.physicsStep(). While velocity was a plain Vector2 field on Particle that only
+        // physicsStep() synchronised into the row, everything controls() wrote was silently
+        // discarded each frame - gravity and collision kept working (they read and write the row
+        // directly), but no player input had any effect at all. Every other test here drives
+        // physicsStep(), so none of them can see it; this one drives the path the game actually uses.
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        when(Gdx.input.isKeyPressed(player.CONTROL_MOVE_RIGHT)).thenReturn(true);
+
+        player.controls();
+        PhysicsWorld.getInstance().step(DELTA);
+
+        // controls() gives vx = MOVE_SPEED * DELTA = 1, then the step's air resistance takes
+        // vx += vx * -1 * DELTA, leaving 0.9 - rather than the 0 a discarded write would leave
+        assertThat(player.getVx()).isCloseTo(0.9f, offset(0.01f));
     }
 
     @Test

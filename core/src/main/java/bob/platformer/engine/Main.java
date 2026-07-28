@@ -7,6 +7,7 @@ import bob.platformer.engine.menu.levelEditor.FilesIOMenu;
 import bob.platformer.engine.objects.solids.Solid;
 import bob.platformer.engine.objects.particles.player.Player;
 import bob.platformer.engine.objects.solids.Solids;
+import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -51,10 +52,10 @@ public class Main extends ApplicationAdapter {
         // test solids
         Solid solid;
         solid = Solids.createSolid();
-        solid.getBaseShape().addVertex(new Vector2(.5f, .5f));
-        solid.getBaseShape().addVertex(new Vector2(.5f, 1.5f));
-        solid.getBaseShape().addVertex(new Vector2(3.5f, 1.5f));
-        solid.getBaseShape().addVertex(new Vector2(3.5f, .5f));
+        solid.addVertex(new Vector2(.5f, .5f));
+        solid.addVertex(new Vector2(.5f, 1.5f));
+        solid.addVertex(new Vector2(3.5f, 1.5f));
+        solid.addVertex(new Vector2(3.5f, .5f));
 
         Solids.createOscillatingSquare();
     }
@@ -86,7 +87,9 @@ public class Main extends ApplicationAdapter {
 
     private void logic() {
         Solids.logic();
-        player.physicsStep();
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        physicsWorld.syncSolids(Solids.getInstance().getSolids());
+        physicsWorld.step(Gdx.graphics.getDeltaTime());
     }
 
     private void draw() {

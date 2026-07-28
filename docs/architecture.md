@@ -61,18 +61,28 @@ graph TD
     FilesIOMenu -->|Save/Load buttons| LevelSaver
     FilesIOMenu -->|Save/Load buttons| LevelLoader
 
-    Main -->|"player.controls() / physicsStep() / draw()"| Player["Player (singleton Particle)"]
-    Player -->|sweeps trajectory against| Solids
+    Main -->|"player.controls() / draw()"| Player["Player (singleton Particle)"]
+    Main -->|"syncSolids() / step(delta)"| PhysicsWorld["PhysicsWorld (singleton)"]
+    PhysicsWorld -->|sweeps every row via| PhysicsSystem
+    PhysicsWorld --> ParticleTable
+    PhysicsWorld --> EdgeTable
+    Player -.->|entity + row, via ECS| PhysicsWorld
+    Solids -->|entity + edges, via ECS| PhysicsWorld
     Solids -->|owns list of| Solid
     Solid <|.. OscillatingSquare
-    Solid -->|shape math via| Geometry["Polygon2 / Line2"]
-    Player -->|shape math via| Geometry
+    Solid -->|shape math via, on sync only| Geometry["Polygon2 / Line2"]
 
     LevelLoader -->|repopulates| Solids
     LevelSaver -->|reads| Solids
     LevelLoader --> Paths
     LevelSaver --> Paths
 ```
+
+> `Particle`/`Player` no longer touch `Solids` directly at all - the collision sweep runs entirely
+> inside `PhysicsWorld`/`PhysicsSystem` over flattened table rows. See
+> [data-model.md](data-model.md) for the full data model (row layouts, the ECS join, and how
+> `Solid`s get flattened into edges) and [physics-and-collision.md](physics-and-collision.md) for the
+> collision algorithm itself.
 
 Key characteristics of this graph, elaborated in the other docs:
 
@@ -85,9 +95,10 @@ Key characteristics of this graph, elaborated in the other docs:
   `new DebuggerMenu(viewport)` is enough to wire a menu into the input/draw loop — `Main` never keeps a
   reference to the menus it creates.
 - **`Solid`s never talk back to `Player` by name except for one special case:** `Solid.logic()` checks
-  `Player.onSolid == this` to know whether it should carry the player along with it (used by
-  `OscillatingSquare`, a moving platform). This is the one place gameplay code and the "physics engine"
-  are tightly coupled.
+  `Player.getInstance().getContactSolid() == this` (guarded by `Player.hasInstance()`, so solid-only
+  code paths never force the singleton into existence) to know whether it should carry the player
+  along with it (used by `OscillatingSquare`, a moving platform). This is the one place gameplay code
+  and the "physics engine" are tightly coupled.
 
 ## Main game loop
 
@@ -101,11 +112,12 @@ sequenceDiagram
     participant Menus
     participant Player
     participant Solids
+    participant PhysicsWorld
 
     GDX->>Main: create()
     Main->>Main: build batch/shapeRenderer/font/viewport
     Main->>Player: Player.getInstance()
-    Note over Player: lazily constructs the singleton,<br/>which also lazily initializes Solids.getInstance()
+    Note over Player: lazily constructs the singleton,<br/>which creates its entity + particle-table row in PhysicsWorld
     Main->>Menus: new DebuggerMenu(viewport)
     Main->>Menus: new EditorMenu(viewport)
     Main->>Menus: new FilesIOMenu()
@@ -118,7 +130,9 @@ sequenceDiagram
         Main->>Menus: Menus.controls()
         Main->>Main: logic()
         Main->>Solids: Solids.logic()
-        Main->>Player: player.physicsStep()
+        Main->>PhysicsWorld: syncSolids(Solids.getSolids())
+        Main->>PhysicsWorld: step(delta)
+        Note over PhysicsWorld: steps every registered particle row<br/>(today: just the player's)
         Main->>Main: draw()
         Main->>Player: player.draw(batch)
         Main->>Solids: Solids.draw(shapeRenderer)
@@ -130,7 +144,8 @@ sequenceDiagram
 ```
 
 Note that `input()` runs before `logic()`, so a key press this frame can affect this frame's physics step
-(e.g. jump input is consumed by `Player.controls()` before `Player.physicsStep()` integrates velocity).
+(e.g. jump input is consumed by `Player.controls()` into the player's particle row before
+`PhysicsWorld.step()` integrates it).
 
 ## Package layout
 
@@ -141,7 +156,11 @@ Note that `input()` runs before `logic()`, so a key press this frame can affect 
 | `bob.platformer.engine.menu` | Generic menu framework: `AbstractMenu`, `Menus`, `MenuOption` |
 | `bob.platformer.engine.menu.debug` | `DebuggerMenu` — runtime inspection/debug tools |
 | `bob.platformer.engine.menu.levelEditor` | `EditorMenu` (polygon placement), `FilesIOMenu` (save/load UI) |
-| `bob.platformer.engine.objects.particles` | `Particle` — physics body base class |
+| `bob.platformer.engine.objects.particles` | `Particle` — physics body base class (an ECS entity backed by a `ParticleTable` row) |
 | `bob.platformer.engine.objects.particles.player` | `Player`, `PlayerStates` |
 | `bob.platformer.engine.objects.solids` | `Solid`, `Solids`, `OscillatingSquare` |
-| `util.geometry` | `Line2`, `Polygon2` — shape/intersection math, backend-agnostic (no libGDX app dependency beyond `Vector2`) |
+| `bob.platformer.engine.physics` | `PhysicsWorld`, `PhysicsSystem`, `ParticleTable`, `EdgeTable`, `EdgeMath` — the data-driven collision core; see [data-model.md](data-model.md) |
+| `bob.platformer.engine.physics.store` | `FloatTable`, `FloatBufferAllocator` — the underlying flat row storage |
+| `bob.platformer.engine.ecs` | `World` and its components (`ParticleRef`, `EdgeBlockRef`, `SolidRef`) — the minimal entity/component join between gameplay objects and physics rows |
+| `bob.platformer.engine.render` | `Positioned`, `Renderable` — decouples the render pipeline from how position is actually stored |
+| `util.geometry` | `Line2`, `Polygon2` — shape/intersection math, backend-agnostic (no libGDX app dependency beyond `Vector2`); still used everywhere outside the hot collision-sweep loop |

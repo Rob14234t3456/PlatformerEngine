@@ -9,10 +9,10 @@ public class OscillatingSquare extends Solid {
     OscillatingSquare() {
         super();
         getPosition().add(new Vector2(3, 3));
-        getBaseShape().addVertex(new Vector2(0f, 0f));
-        getBaseShape().addVertex(new Vector2(0f, 1f));
-        getBaseShape().addVertex(new Vector2(1f, 1f));
-        getBaseShape().addVertex(new Vector2(1f, 0f));
+        addVertex(new Vector2(0f, 0f));
+        addVertex(new Vector2(0f, 1f));
+        addVertex(new Vector2(1f, 1f));
+        addVertex(new Vector2(1f, 0f));
     }
 
     @Override

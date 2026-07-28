@@ -1,17 +1,22 @@
 # Physics & Collision
 
+> See [data-model.md](data-model.md) for how particle/edge data is actually laid out and kept in
+> sync; this doc covers the collision *algorithm* and gameplay-facing physics.
+
 ## Class overview
 
 ```mermaid
 classDiagram
-    class Sprite {
-        <<libGDX>>
-    }
     class Particle {
-        +Vector2 velocity
-        +static Solid onSolid
-        +Line2 onSolidEdge
-        +physicsStep()
+        -int entity
+        -int row
+        +getX() float
+        +getY() float
+        +getVx() float
+        +getVy() float
+        +addVelocity(dvx, dvy)
+        +getContactSolid() Solid
+        +getContactEdge() Line2
     }
     class Player {
         -static Player INSTANCE
@@ -32,10 +37,13 @@ classDiagram
         +Animation~TextureRegion~ getAnimation()
     }
     class Solid {
+        -int entity
+        -boolean shapeDirty
         -Vector2 position
         -Vector2 velocity
         -Polygon2 baseShape
         -float friction
+        +addVertex(Vector2)
         +getShape() Polygon2
         +logic()
         +drawDebug(ShapeRenderer)
@@ -45,11 +53,31 @@ classDiagram
         +logic()
     }
     class Solids {
-        -static List~Solid~ solids
         +static createSolid() Solid
         +static createOscillatingSquare() OscillatingSquare
         +static logic()
         +static draw(ShapeRenderer)
+    }
+    class PhysicsWorld {
+        -World world
+        -ParticleTable particles
+        -EdgeTable edges
+        +syncSolids(List~Solid~)
+        +step(delta)
+    }
+    class PhysicsSystem {
+        +static step(PhysicsWorld, row, delta)
+        +static stepAll(PhysicsWorld, delta)
+    }
+    class ParticleTable {
+        +addParticle() int
+        +x(row) float
+        +y(row) float
+        +contactEdgeRow(row) int
+    }
+    class EdgeTable {
+        +addEdge(...) int
+        +ownerEntity(row) int
     }
     class Polygon2 {
         +List~Vector2~ vertices
@@ -66,88 +94,126 @@ classDiagram
         +parralelize(Line2) Vector2
     }
 
-    Sprite <|-- Particle
     Particle <|-- Player
     Player --> PlayerStates : playerState
     Solid <|-- OscillatingSquare
-    Solids "1" o-- "*" Solid : registry
-    Particle ..> Solids : queries every frame
+    Solids ..> PhysicsWorld : createSolid/clearSolids
+    Particle ..> PhysicsWorld : reads/writes its row
+    PhysicsWorld --> ParticleTable
+    PhysicsWorld --> EdgeTable
+    PhysicsWorld ..> PhysicsSystem : step delegates to
+    PhysicsSystem ..> ParticleTable : reads/writes rows
+    PhysicsSystem ..> EdgeTable : sweeps every row
     Solid --> Polygon2 : baseShape
     Polygon2 --> Line2 : getEdges()
-    Particle --> Line2 : onSolidEdge
+    Particle ..> Line2 : getContactEdge() materializes one
 ```
+
+`Particle` no longer extends libGDX's `Sprite` - it implements
+[`Positioned`](../core/src/main/java/bob/platformer/engine/render/Positioned.java) instead, and reads
+its position straight out of `ParticleTable`. See [data-model.md](data-model.md) for why, and for how
+`Solid` gets flattened into `EdgeTable` rows.
 
 ## Collision model
 
 The player (and, in principle, any `Particle`) is **not** collided as a box against the world. Instead,
 each frame the engine:
 
-1. Computes where the particle *would* end up this frame if unobstructed (`trajectory`, a `Line2` from the
+1. Computes where the particle *would* end up this frame if unobstructed (a trajectory from the
    current position to `current + velocity * delta`).
-2. Tests that trajectory line against every edge of every `Solid` polygon currently registered in `Solids`.
-3. On the first edge found whose intersection is correctly oriented (see below), snaps the particle to the
-   intersection point and re-projects its velocity to run *along* that edge, scaled by `(1 - friction)`.
+2. Tests that trajectory against every row of the shared `EdgeTable` - the flattened edges of every
+   `Solid` currently registered in `Solids`, kept in sync by `PhysicsWorld.syncSolids()` (see
+   [data-model.md](data-model.md)) rather than rebuilt from `Solid.getShape()` on every check.
+3. Of every edge whose intersection is correctly oriented (see below), snaps the particle to the
+   **nearest** one along the trajectory and re-projects its velocity to run *along* that edge, scaled
+   by `(1 - friction)`.
 4. Otherwise, moves the particle the full distance along its (possibly modified) velocity.
 
-This is a **swept-line** approach — it avoids simple tunneling through thin geometry at low-to-moderate
-speeds, but it operates on individual line segments rather than solid volumes.
+This is a **swept-line** approach - it avoids simple tunneling through thin geometry at low-to-moderate
+speeds, but it operates on individual line segments rather than solid volumes, and (as today) collides
+against the particle's single point/origin rather than any real extent (a reserved-but-unread
+`RADIUS` column in `ParticleTable` is the intended hook for a future circle-based model).
 
 ```mermaid
 sequenceDiagram
     participant Main
-    participant Player
-    participant Particle as Particle (physicsStep)
-    participant Solids
-    participant Solid
-    participant Line2
+    participant PhysicsWorld
+    participant PhysicsSystem
+    participant ParticleTable
+    participant EdgeTable
+    participant EdgeMath
 
-    Main->>Player: physicsStep()
-    Player->>Particle: (inherited) physicsStep()
-    Particle->>Particle: velocity.y += GRAVITY * delta
-    Particle->>Particle: velocity += velocity * -AIR_RESISTANCE * delta
-    Particle->>Particle: trajectory = Line2(position, position + velocity*delta)
-    Particle->>Particle: onSolid = null; onSolidEdge = null
+    Main->>PhysicsWorld: syncSolids(Solids.getSolids())
+    Note over PhysicsWorld: flattens any changed Solid into EdgeTable rows
+    Main->>PhysicsWorld: step(delta)
+    PhysicsWorld->>PhysicsSystem: stepAll(delta)
 
-    loop for each Solid in Solids.getSolids()
-        loop for each edge in solid.getShape().getEdges()
-            Particle->>Line2: edge.intersection(trajectory)
-            alt intersection present AND determinant > 0 AND onSolid still null
-                Particle->>Line2: trajectory.parralelize(edge)
-                Particle->>Particle: velocity = parallel * (1 - solid.friction) / delta
-                Particle->>Particle: setPosition(intersection)
-                Particle->>Particle: onSolid = solid; onSolidEdge = edge
+    loop for each particle row
+        PhysicsSystem->>ParticleTable: read x, y, vx, vy
+        PhysicsSystem->>PhysicsSystem: vy += GRAVITY * delta; v += v * -AIR_RESISTANCE * delta
+        PhysicsSystem->>PhysicsSystem: trajectory = (x, y) -> (x, y) + velocity * delta
+
+        loop for each edge row, tracking the smallest fraction seen
+            PhysicsSystem->>EdgeMath: determinant(edge, trajectory)
+            alt determinant > 0
+                PhysicsSystem->>EdgeMath: intersect(edge, trajectory)
+                alt hit, and nearer than the best seen so far
+                    PhysicsSystem->>PhysicsSystem: record this edge as the new best
+                end
             end
         end
-    end
 
-    Particle->>Particle: translate(velocity * delta)
+        alt a best edge was found
+            PhysicsSystem->>EdgeMath: parallelize(displacement, bestEdge)
+            PhysicsSystem->>ParticleTable: setContactEdgeRow(row, bestEdge)
+        else
+            PhysicsSystem->>ParticleTable: clearContact(row)
+        end
+        PhysicsSystem->>ParticleTable: write x, y, vx, vy
+    end
 ```
+
+**There is exactly one way to step physics:** `PhysicsWorld.step(delta)`, which steps every
+registered row in one pass **without going through any `Particle` object**. `Particle` deliberately
+has no step method of its own. One used to - a `physicsStep()` that delegated to `PhysicsSystem.step`
+for its own row - and because only tests ever called it, the whole `Particle`/`Player` suite went on
+passing while the game's actual path was broken by the discarded-velocity bug described in
+[data-model.md](data-model.md). Tests now drive `PhysicsWorld.step(delta)` exactly as `Main` does,
+and `PlayerTest.inputIsVisibleToAWorldLevelPhysicsStep` covers the input → step handoff specifically.
+
+The consequence to keep in mind when adding to `Particle`: anything the sweep needs to see must be in
+the row *before* `step()` runs. Nothing about a `Particle` subclass is visible to it otherwise - which
+is why `Player.controls()` writes velocity through `addVelocity`/`setVelocity`.
 
 ### Orientation / winding requirement
 
-`Line2.intersectionDeterminant` is the 2D cross product of the edge's direction and the trajectory's
-direction. Only a **positive** determinant is accepted as a real collision — this is how the algorithm
-tells "entering a solid from outside" apart from "exiting a solid" or grazing it from behind. It only
-works correctly if **all solid polygons are wound clockwise**; this is a documented convention (see the
-comment in `Particle.physicsStep`), not something enforced by `Polygon2` or the level editor.
+`EdgeMath.determinant` (an allocation-free port of `Line2.intersectionDeterminant`) is the 2D cross
+product of the edge's direction and the trajectory's direction. Only a **positive** determinant is
+accepted as a real collision - this is how the algorithm tells "entering a solid from outside" apart
+from "exiting a solid" or grazing it from behind. It only works correctly if **all solid polygons are
+wound clockwise**; this is a documented convention (see the comment in `PhysicsSystem.step`), not
+something enforced by `Polygon2` or the level editor.
 
-### "First hit wins", not "closest hit"
+### Nearest hit wins
 
-The inner loop keeps whichever edge intersection it finds first (guarded by `Objects.isNull(onSolid)`),
-in polygon/edge *iteration order* — **not** the intersection nearest to the particle's starting position
-along the trajectory. At typical player speeds and solid sizes this is usually unnoticeable, but with fast
-motion or overlapping solids it can resolve against the wrong surface. See
-[code-review-report.md](code-review-report.md) for details.
+The sweep tracks the intersection with the smallest trajectory-parametric fraction across every edge
+row, not whichever edge happens to be iterated first - see
+`step_resolvesAgainstNearestIntersection_notFirstIteratedOne` in `ParticleTest`. `EdgeMathTest`
+pins the scalar intersection math itself against `Line2`, the object-oriented implementation it was
+ported from.
 
 ### Friction and normals
 
-- `Solid.friction` defaults to `PhysicsConstants.DEFAULT_FRICTION` (`0.005`) for every solid — there is
+- `Solid.friction` defaults to `PhysicsConstants.DEFAULT_FRICTION` (`0.005`) for every solid - there is
   currently no way to configure a different friction per solid from the level editor or the CSV format.
+  It's carried into `EdgeTable`'s `FRICTION` column when a solid's edges are flattened.
 - `Line2.getNormal()` rotates the edge vector 90° and normalizes it; combined with the clockwise-winding
-  convention, this normal points *outward* from the solid.
-- `Player.jump()` uses the current edge's normal (tilted ±15° if left/right is held) as the jump direction,
-  plus 15% of current velocity carried into the jump — this is what gives wall-jumps/ramp-jumps their
-  directional feel.
+  convention, this normal points *outward* from the solid. `Particle.getContactEdge()` materializes a
+  `Line2` from the contact edge row on demand, so `getNormal()` is still available wherever it's needed
+  (e.g. `Player.jump()`) without the sweep itself ever constructing one.
+- `Player.jump()` uses the current edge's normal (tilted ±15° if left/right is held) as the jump
+  direction, plus 15% of current velocity carried into the jump - this is what gives wall-jumps/ramp-jumps
+  their directional feel.
 
 ## `PhysicsConstants`
 
@@ -157,8 +223,21 @@ motion or overlapping solids it can resolve against the wrong surface. See
 | `AIR_RESISTANCE` | `1` | Drag coefficient: `velocity += velocity * -AIR_RESISTANCE * delta` |
 | `DEFAULT_FRICTION` | `0.005` | Fraction of velocity removed when resolving a collision along a surface |
 
-These are modeled as an `enum` with a Lombok `@Getter` rather than plain `static final float` fields —
+These are modeled as an `enum` with a Lombok `@Getter` rather than plain `static final float` fields -
 functionally equivalent, but an unusual choice for scalar constants (see code review report).
+
+## Contact state
+
+`onSolid`/`onSolidEdge` used to be fields on `Particle` (`onSolid` was even `static`, shared by every
+particle that would ever exist - see code-review-report.md #5, now resolved). Contact is now derived
+per-instance from each particle's own row:
+
+- `Particle.getContactSolid()` follows `contactEdgeRow -> EdgeTable.ownerEntity -> SolidRef` and
+  returns the owning `Solid`, or `null` if the row's contact index is `-1` (airborne).
+- `Particle.getContactEdge()` materializes a `Line2` from that same edge row's coordinates.
+
+Two particles landed on different (or the same) solids now have entirely independent contact state -
+see `eachParticleHasIndependentContactState` in `ParticleTest`.
 
 ## Player state machine
 
@@ -166,7 +245,7 @@ functionally equivalent, but an unusual choice for scalar constants (see code re
 (`IDLE`, `WALKING`, `JUMPING`, `FALLING`). `Player.controls()` recomputes `playerState` from scratch every
 frame via an if/else chain (grounded + input → `WALKING`/`IDLE`, airborne → `JUMPING`/`FALLING` based on
 the sign of `velocity.y`) rather than through explicit state transitions. There's no dedicated state for
-things like wall-sliding or landing — the animation just reflects instantaneous velocity/ground state.
+things like wall-sliding or landing - the animation just reflects instantaneous velocity/ground state.
 
 ### Controls
 
@@ -176,10 +255,13 @@ things like wall-sliding or landing — the animation just reflects instantaneou
 | `D` | Move right (or walk along current surface if grounded) |
 | `W` (just pressed, while grounded) | Jump, biased by current horizontal input and 15% of current velocity |
 
-## Moving platforms — `OscillatingSquare`
+## Moving platforms - `OscillatingSquare`
 
 `OscillatingSquare` is a `Solid` whose `logic()` override moves it in a circle of radius 3 around
 `(3, 3)` (world space), advancing a phase counter by a **fixed** `0.01` per call rather than by
-`Gdx.graphics.getDeltaTime()` — unlike every other moving thing in the engine. `Solid.logic()`'s base
-implementation also special-cases carrying the player: `if (Player.onSolid == this) Player.getInstance().translate(velocity)`,
-so standing on an `OscillatingSquare` moves the player with it.
+`Gdx.graphics.getDeltaTime()` - unlike every other moving thing in the engine. `Solid.logic()`'s base
+implementation also special-cases carrying the player:
+`if (Player.hasInstance() && Player.getInstance().getContactSolid() == this) Player.getInstance().translate(velocity)`,
+so standing on an `OscillatingSquare` moves the player with it. The `Player.hasInstance()` guard exists
+so that code exercising `Solid.logic()` without ever having created a `Player` (most solid-only tests)
+doesn't force the real singleton - and the disk/atlas load that comes with it - into existence.

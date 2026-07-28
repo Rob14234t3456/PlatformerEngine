@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlatformerEngine — level editor UX mockup</title>
+<style>
+  :root {
+    --ink: #e8e8e8;
+    --dim: #9a9a9a;
+    --panel: #1c1c1e;
+    --line: #333336;
+    --accent: #7fd1ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #131315;
+    color: var(--ink);
+    font: 14px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 19px; margin: 0 0 4px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { color: var(--dim); margin: 0 0 20px; font-size: 13px; }
+  .sub code { color: var(--accent); background: #0000; }
+
+  #stage {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    cursor: crosshair;
+    touch-action: none;
+    outline: none;
+  }
+
+  #toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  #toolbar button {
+    font: inherit; font-size: 13px;
+    background: var(--panel); color: var(--dim);
+    border: 1px solid var(--line); border-radius: 5px;
+    padding: 6px 13px; cursor: pointer;
+  }
+  #toolbar button:hover { color: var(--ink); border-color: #4a4a50; }
+  #toolbar button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: #0b0b0c; font-weight: 600;
+  }
+  #toolbar .spacer { flex: 1; }
+
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin-top: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  .card ul { margin: 0; padding-left: 0; list-style: none; }
+  .card li { margin: 0 0 7px; font-size: 13px; display: flex; gap: 9px; align-items: baseline; }
+  .card li:last-child { margin-bottom: 0; }
+  kbd {
+    font: 11px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    background: #2a2a2e; border: 1px solid #3d3d42; border-bottom-width: 2px;
+    border-radius: 4px; padding: 1px 6px; color: var(--ink); white-space: nowrap; flex: none;
+  }
+  .sw { width: 11px; height: 11px; border-radius: 2px; flex: none; position: relative; top: 2px; }
+  .note { color: var(--dim); font-size: 12.5px; margin-top: 16px; }
+  .note code { color: var(--accent); }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Level editor — UX mockup</h1>
+  <p class="sub">
+    Prototype for <code>EditorMenu</code>'s proposed pen and delete tools.
+    See <a href="proposal.md">proposal.md</a> § Part 1. Colours and the in-canvas menu match the
+    engine's actual look (grey clear colour, white <code>ShapeRenderer</code> lines, translucent
+    <code>AbstractMenu</code> panel).
+  </p>
+
+  <div id="toolbar">
+    <button data-tool="pen">1 &nbsp;Pen</button>
+    <button data-tool="poly">2 &nbsp;Polygon</button>
+    <button data-tool="delete">3 &nbsp;Delete</button>
+    <span class="spacer"></span>
+    <button id="btn-reset">R &nbsp;Reset</button>
+  </div>
+
+  <canvas id="stage" width="1600" height="900" tabindex="0"></canvas>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Pen tool</h2>
+      <ul>
+        <li><kbd>click</kbd><span>Place a corner anchor — straight segment</span></li>
+        <li><kbd>drag</kbd><span>Shape the curve; handles mirror</span></li>
+        <li><kbd>alt</kbd><span>Hold while dragging to break the mirror</span></li>
+        <li><kbd>click A₀</kbd><span>Close the loop (drag to shape the closing segment)</span></li>
+        <li><kbd>⌫</kbd><span>Remove the last anchor</span></li>
+        <li><kbd>esc</kbd><span>Discard the whole in-progress loop</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Tools</h2>
+      <ul>
+        <li><kbd>1</kbd><span>Pen — cubic Bézier loop</span></li>
+        <li><kbd>2</kbd><span>Polygon — today's tool, for comparison</span></li>
+        <li><kbd>3</kbd><span>Delete — nearest mean-vertex-point</span></li>
+        <li><kbd>R</kbd><span>Reset to the seeded level</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Colour language</h2>
+      <ul>
+        <li><span class="sw" style="background:#fff"></span><span>Live — the drag in progress</span></li>
+        <li><span class="sw" style="background:#ffffff8c"></span><span>Committed, not yet closed</span></li>
+        <li><span class="sw" style="background:#5fe38a"></span><span>Close-the-loop affordance</span></li>
+        <li><span class="sw" style="background:#ffb02e"></span><span>Validation warning</span></li>
+        <li><span class="sw" style="background:#ff4136"></span><span>Delete target</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <p class="note">
+    The winding readout and auto-reverse demonstrate <b>LE4</b> — draw a loop counter-clockwise and
+    watch it flip on close. Draw a figure-eight to trip the self-intersection check
+    (invariant <b>C2</b>). The delete tool's line-to-centroid is what makes an ambiguous or
+    off-screen target legible before the click lands.
+  </p>
+
+</div>
+
+<script>
+(() => {
+'use strict';
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// ---------------------------------------------------------------- palette
+const C = {
+  bg:        '#808080',   // ScreenUtils.clear(Color.GRAY)
+  solid:     '#ffffff',
+  live:      '#ffffff',
+  pending:   'rgba(255,255,255,0.55)',
+  handle:    'rgba(255,255,255,0.75)',
+  close:     '#5fe38a',
+  warn:      '#ffb02e',
+  del:       '#ff4136',
+  grid:      'rgba(255,255,255,0.07)',
+  panelFill: 'rgba(255,255,255,0.5)',
+  panelInk:  '#000000'
+};
+
+const CLOSE_RADIUS = 16;   // px, "near enough to close"
+const DRAG_EPSILON = 4;    // px, below this a press is a corner point not a drag
+const FLATTEN_STEPS = 24;  // per cubic segment, for drawing + validation
+
+// ---------------------------------------------------------------- geometry
+const v = (x, y) => ({ x, y });
+const sub = (a, b) => v(a.x - b.x, a.y - b.y);
+const add = (a, b) => v(a.x + b.x, a.y + b.y);
+const mul = (a, s) => v(a.x * s, a.y * s);
+const len = a => Math.hypot(a.x, a.y);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mirror = (about, p) => v(2 * about.x - p.x, 2 * about.y - p.y);
+
+// B(t) for a cubic in Bernstein form.
+function cubicAt(p0, p1, p2, p3, t) {
+  const u = 1 - t, uu = u * u, tt = t * t;
+  const a = uu * u, b = 3 * uu * t, c = 3 * u * tt, d = tt * t;
+  return v(a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+           a * p0.y + b * p1.y + c * p2.y + d * p3.y);
+}
+
+// B'(t), used for tangents (winding arrowheads) and the regularity check.
+function cubicDerivAt(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  const a = 3 * u * u, b = 6 * u * t, c = 3 * t * t;
+  return v(a * (p1.x - p0.x) + b * (p2.x - p1.x) + c * (p3.x - p2.x),
+           a * (p1.y - p0.y) + b * (p2.y - p1.y) + c * (p3.y - p2.y));
+}
+
+// Signed area x2. Negative => clockwise in screen space (y grows downward),
+// which is the engine's required winding once y is flipped into world space.
+function signedArea2(pts) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    s += a.x * b.y - b.x * a.y;
+  }
+  return s;
+}
+const isClockwise = pts => signedArea2(pts) > 0;
+
+function segmentsCross(a1, a2, b1, b2) {
+  const d = (a2.x - a1.x) * (b2.y - b1.y) - (a2.y - a1.y) * (b2.x - b1.x);
+  if (Math.abs(d) < 1e-9) return false;
+  const t = ((b1.x - a1.x) * (b2.y - b1.y) - (b1.y - a1.y) * (b2.x - b1.x)) / d;
+  const u = ((b1.x - a1.x) * (a2.y - a1.y) - (b1.y - a1.y) * (a2.x - a1.x)) / d;
+  return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
+}
+
+// Invariant C2, on the flattened polyline. This is the discrete stand-in the
+// proposal recommends building first (staging, step 2) before the exact
+// curve/curve test.
+function selfIntersects(pts, closed) {
+  const n = pts.length;
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    for (let j = i + 2; j < last; j++) {
+      if (i === 0 && j === last - 1 && closed) continue; // adjacent through the seam
+      if (segmentsCross(pts[i], pts[(i + 1) % n], pts[j], pts[(j + 1) % n])) return true;
+    }
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- model
+// An anchor carries absolute handle points. Segment i is the cubic
+// (A[i], A[i].out, A[i+1].in, A[i+1]) -- so a corner point is just
+// out == anchor && in == anchor, which is exactly the straight segment.
+const anchor = (p) => ({ p: v(p.x, p.y), in: v(p.x, p.y), out: v(p.x, p.y) });
+
+function flattenLoop(anchors, closed) {
+  const pts = [];
+  const n = anchors.length;
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const a = anchors[i], b = anchors[(i + 1) % n];
+    for (let s = 0; s < FLATTEN_STEPS; s++) {
+      pts.push(cubicAt(a.p, a.out, b.in, b.p, s / FLATTEN_STEPS));
+    }
+  }
+  if (!closed && n > 0) pts.push(anchors[n - 1].p);
+  return pts;
+}
+
+// Reverse a loop's winding: reverse anchor order and swap each in/out.
+function reverseLoop(anchors) {
+  const out = anchors.slice().reverse();
+  return out.map(a => ({ p: a.p, in: a.out, out: a.in }));
+}
+
+// "mean vertex point" -- the delete tool's pick key. Deliberately the vertex
+// mean, not the area centroid; see proposal.md § Picking.
+function meanVertex(solid) {
+  const pts = solid.kind === 'poly' ? solid.verts : solid.anchors.map(a => a.p);
+  let x = 0, y = 0;
+  for (const p of pts) { x += p.x; y += p.y; }
+  return v(x / pts.length, y / pts.length);
+}
+
+function outline(solid) {
+  return solid.kind === 'poly' ? solid.verts : flattenLoop(solid.anchors, true);
+}
+
+// ---------------------------------------------------------------- state
+let solids = [];
+let tool = 'pen';              // 'pen' | 'poly' | 'delete'
+let mouse = v(W / 2, H / 2);
+let altHeld = false;
+let status = '';
+let statusUntil = 0;
+
+const pen = { anchors: [], dragging: false, index: -1, closing: false };
+const poly = { verts: [] };
+
+function say(msg) { status = msg; statusUntil = performance.now() + 2600; }
+
+const TOOL_BLURB = {
+  pen:    'pen tool - click for a corner, drag for a curve',
+  poly:   'polygon tool - today’s behaviour, plus a live preview',
+  delete: 'delete tool - targets the nearest mean vertex point'
+};
+
+function setTool(t) {
+  if (t === tool) return;
+  tool = t;
+  // Switching away mid-shape abandons the in-progress geometry, which is safe
+  // here precisely because nothing is registered until commit (LE3).
+  pen.dragging = false; pen.closing = false; pen.index = -1;
+  for (const b of document.querySelectorAll('#toolbar button[data-tool]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.tool === t));
+  }
+  say(TOOL_BLURB[t]);
+}
+
+function seed() {
+  solids = [];
+  // A ground slab and a block. Both wound clockwise as seen, which is the
+  // engine's required winding -- see LE4.
+  solids.push({ kind: 'poly', verts: [v(140, 700), v(700, 700), v(700, 760), v(140, 760)] });
+  solids.push({ kind: 'poly', verts: [v(880, 560), v(1040, 560), v(1040, 660), v(880, 660)] });
+  // A seeded curve solid: a shallow halfpipe, the shape this whole proposal
+  // exists for. Built counter-clockwise for legibility, then reversed.
+  const a0 = anchor(v(1120, 400)); a0.out = v(1180, 620); a0.in = v(1060, 180);
+  const a1 = anchor(v(1400, 700)); a1.in = v(1280, 700); a1.out = v(1520, 700);
+  const a2 = anchor(v(1470, 400)); a2.in = v(1470, 560); a2.out = v(1470, 240);
+  const a3 = anchor(v(1295, 330)); a3.in = v(1400, 330); a3.out = v(1190, 330);
+  solids.push({ kind: 'curve', anchors: reverseLoop([a0, a1, a2, a3]) });
+  pen.anchors = []; pen.dragging = false; pen.closing = false;
+  poly.verts = [];
+}
+
+// ---------------------------------------------------------------- drawing
+function stroke(pts, closed, colour, width) {
+  if (pts.length < 2) return;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  if (closed) ctx.closePath();
+  ctx.stroke();
+}
+
+function dot(p, r, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+function ring(p, r, colour, width) {
+  ctx.strokeStyle = colour; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+}
+
+// Winding arrowhead -- the affordance LE4 asks for.
+function arrowAt(p, dir, colour) {
+  const d = len(dir); if (d < 1e-6) return;
+  const u = mul(dir, 1 / d), n = v(-u.y, u.x), s = 9;
+  ctx.strokeStyle = colour; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(p.x - u.x * s + n.x * s * 0.55, p.y - u.y * s + n.y * s * 0.55);
+  ctx.lineTo(p.x, p.y);
+  ctx.lineTo(p.x - u.x * s - n.x * s * 0.55, p.y - u.y * s - n.y * s * 0.55);
+  ctx.stroke();
+}
+
+function drawWindingArrows(solid, colour) {
+  if (solid.kind === 'poly') {
+    const n = solid.verts.length;
+    for (let i = 0; i < n; i++) {
+      const a = solid.verts[i], b = solid.verts[(i + 1) % n];
+      arrowAt(v((a.x + b.x) / 2, (a.y + b.y) / 2), sub(b, a), colour);
+    }
+  } else {
+    const n = solid.anchors.length;
+    for (let i = 0; i < n; i++) {
+      const a = solid.anchors[i], b = solid.anchors[(i + 1) % n];
+      arrowAt(cubicAt(a.p, a.out, b.in, b.p, 0.5),
+              cubicDerivAt(a.p, a.out, b.in, b.p, 0.5), colour);
+    }
+  }
+}
+
+function drawGrid() {
+  ctx.strokeStyle = C.grid; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x <= W; x += 100) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+  for (let y = 0; y <= H; y += 100) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke();
+}
+
+// The in-canvas menu, matching AbstractMenu: 50% white panel, black text,
+// "->" pointing at the active row. Rows 0-2 are the tool selector and are
+// clickable, so the mockup does not depend on keyboard focus.
+const MENU = { x: 24, y: 24, rowH: 30, pad: 14, w: 420, tools: ['pen', 'poly', 'delete'] };
+
+function menuRowAt(p) {
+  if (p.x < MENU.x || p.x > MENU.x + MENU.w) return -1;
+  const i = Math.floor((p.y - MENU.y - MENU.pad) / MENU.rowH);
+  return (i >= 0 && i < MENU.tools.length) ? i : -1;
+}
+
+function drawMenu(rows, active) {
+  const { x, y, rowH, pad, w } = MENU;
+  const h = rows.length * rowH + pad * 2;
+  ctx.fillStyle = C.panelFill;
+  ctx.fillRect(x, y, w, h);
+
+  const hover = menuRowAt(mouse);
+  if (hover >= 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(x, y + pad + rowH * hover, w, rowH);
+  }
+
+  ctx.fillStyle = C.panelInk;
+  ctx.font = '600 18px ui-monospace, Consolas, monospace';
+  ctx.textBaseline = 'middle';
+  rows.forEach((row, i) => {
+    const ry = y + pad + rowH * i + rowH / 2;
+    if (i === active) ctx.fillText('->', x + 12, ry);
+    ctx.fillText(row, x + 46, ry);
+  });
+}
+
+function drawStatus() {
+  if (performance.now() > statusUntil || !status) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.font = '600 20px ui-monospace, Consolas, monospace';
+  const w = ctx.measureText(status).width + 28;
+  ctx.fillRect(24, H - 74, w, 44);
+  ctx.fillStyle = '#fff';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(status, 38, H - 52);
+}
+
+// ---------------------------------------------------------------- pen render
+function drawPen() {
+  const A = pen.anchors;
+  if (!A.length) return;
+
+  const committed = A.length > 1 ? flattenLoop(A, false) : [];
+  const bad = committed.length > 3 && selfIntersects(committed, false);
+  stroke(committed, false, bad ? C.warn : C.pending, bad ? 3 : 2.5);
+
+  // Rubber band: last anchor -> cursor. LE5. Drawn as the real cubic it will
+  // become, using the last anchor's outgoing handle, so what you see is what
+  // you get.
+  if (!pen.dragging && A.length) {
+    const a = A[A.length - 1];
+    const band = [];
+    for (let s = 0; s <= 20; s++) band.push(cubicAt(a.p, a.out, mouse, mouse, s / 20));
+    ctx.setLineDash([7, 7]);
+    stroke(band, false, C.live, 2);
+    ctx.setLineDash([]);
+  }
+
+  // Handles: grey for committed anchors, pure white for the one being dragged.
+  A.forEach((a, i) => {
+    const liveOne = pen.dragging && i === pen.index;
+    const col = liveOne ? C.live : C.handle;
+    if (dist(a.in, a.p) > 0.5 || dist(a.out, a.p) > 0.5) {
+      stroke([a.in, a.p, a.out], false, col, liveOne ? 2 : 1.25);
+      dot(a.in, liveOne ? 6 : 4, col);
+      dot(a.out, liveOne ? 6 : 4, col);
+    }
+    dot(a.p, liveOne ? 6.5 : 5, liveOne ? C.live : C.pending);
+  });
+
+  // Close-the-loop affordance.
+  if (A.length >= 2 && dist(mouse, A[0].p) < CLOSE_RADIUS * 1.6) {
+    ring(A[0].p, CLOSE_RADIUS, C.close, 2.5);
+  }
+
+  if (bad) {
+    ctx.fillStyle = C.warn;
+    ctx.font = '600 18px ui-monospace, Consolas, monospace';
+    ctx.fillText('self-intersects — invariant C2', A[0].p.x + 18, A[0].p.y - 18);
+  }
+}
+
+function drawPoly() {
+  if (!poly.verts.length) return;
+  stroke(poly.verts, false, C.pending, 2.5);
+  ctx.setLineDash([7, 7]);
+  stroke([poly.verts[poly.verts.length - 1], mouse], false, C.live, 2);
+  // The closing edge is implicit -- show it, which today's editor does not.
+  if (poly.verts.length >= 2) stroke([mouse, poly.verts[0]], false, C.live, 1.25);
+  ctx.setLineDash([]);
+  poly.verts.forEach(p => dot(p, 4.5, C.pending));
+  if (poly.verts.length >= 2 && dist(mouse, poly.verts[0]) < CLOSE_RADIUS * 1.6) {
+    ring(poly.verts[0], CLOSE_RADIUS, C.close, 2.5);
+  }
+}
+
+// ---------------------------------------------------------------- delete render
+function nearestSolid() {
+  let best = null, bestD = Infinity;
+  for (const s of solids) {
+    const d = dist(meanVertex(s), mouse);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+
+function drawDeleteOverlay(target) {
+  if (!target) return;
+  const c = meanVertex(target);
+
+  stroke(outline(target), true, C.del, 3.5);
+  drawWindingArrows(target, C.del);
+
+  ctx.setLineDash([9, 7]);
+  stroke([mouse, c], false, C.del, 2);
+  ctx.setLineDash([]);
+
+  ctx.strokeStyle = C.del; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(c.x - 9, c.y - 9); ctx.lineTo(c.x + 9, c.y + 9);
+  ctx.moveTo(c.x + 9, c.y - 9); ctx.lineTo(c.x - 9, c.y + 9);
+  ctx.stroke();
+
+  ctx.fillStyle = C.del;
+  ctx.font = '600 17px ui-monospace, Consolas, monospace';
+  ctx.fillText('mean vertex point', c.x + 16, c.y - 16);
+}
+
+// ---------------------------------------------------------------- frame
+function windingLabel() {
+  if (tool === 'pen' && pen.anchors.length >= 2) {
+    const pts = flattenLoop(pen.anchors, true);
+    return isClockwise(pts) ? 'CW ok' : 'CCW - will reverse';
+  }
+  if (tool === 'poly' && poly.verts.length >= 3) {
+    return isClockwise(poly.verts) ? 'CW ok' : 'CCW - will reverse';
+  }
+  return '-';
+}
+
+function frame() {
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+  drawGrid();
+
+  const target = tool === 'delete' ? nearestSolid() : null;
+
+  for (const s of solids) {
+    if (s === target) continue;
+    stroke(outline(s), true, C.solid, 2);
+  }
+
+  if (tool === 'pen') drawPen();
+  if (tool === 'poly') drawPoly();
+  if (tool === 'delete') drawDeleteOverlay(target);
+
+  const count = tool === 'pen' ? pen.anchors.length : tool === 'poly' ? poly.verts.length : solids.length;
+  drawMenu([
+    'Tool: Pen (cubic)',
+    'Tool: Polygon',
+    'Tool: Delete',
+    '',
+    (tool === 'delete' ? 'Solids: ' : 'Anchors: ') + count,
+    'Winding: ' + windingLabel()
+  ], tool === 'pen' ? 0 : tool === 'poly' ? 1 : 2);
+
+  // Cursor crosshair.
+  ctx.strokeStyle = tool === 'delete' ? C.del : C.live;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(mouse.x - 11, mouse.y); ctx.lineTo(mouse.x + 11, mouse.y);
+  ctx.moveTo(mouse.x, mouse.y - 11); ctx.lineTo(mouse.x, mouse.y + 11);
+  ctx.stroke();
+
+  drawStatus();
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- commit
+function commitPenLoop() {
+  let A = pen.anchors;
+  if (A.length < 2) { pen.anchors = []; return; }
+
+  const pts = flattenLoop(A, true);
+  if (selfIntersects(pts, true)) {
+    say('rejected: loop self-intersects (invariant C2)');
+    return;                       // keep editing rather than discarding their work
+  }
+  // LE4: auto-reverse rather than refuse. Unambiguous for a simple closed loop.
+  let flipped = false;
+  if (!isClockwise(pts)) { A = reverseLoop(A); flipped = true; }
+
+  solids.push({ kind: 'curve', anchors: A });
+  pen.anchors = []; pen.closing = false; pen.dragging = false;
+  say(flipped ? 'curve committed - winding was CCW, reversed' : 'curve committed');
+}
+
+function commitPolygon() {
+  if (poly.verts.length < 3) { poly.verts = []; say('discarded: fewer than 3 vertices'); return; }
+  let verts = poly.verts;
+  let flipped = false;
+  if (!isClockwise(verts)) { verts = verts.slice().reverse(); flipped = true; }
+  solids.push({ kind: 'poly', verts });
+  poly.verts = [];
+  say(flipped ? 'polygon committed - winding was CCW, reversed' : 'polygon committed');
+}
+
+// ---------------------------------------------------------------- input
+function toLocal(e) {
+  const r = canvas.getBoundingClientRect();
+  return v((e.clientX - r.left) * (W / r.width), (e.clientY - r.top) * (H / r.height));
+}
+
+canvas.addEventListener('pointermove', e => {
+  mouse = toLocal(e);
+  if (pen.dragging && pen.index >= 0) {
+    const a = pen.anchors[pen.index];
+    if (pen.closing) {
+      a.in = v(mouse.x, mouse.y);
+      if (!altHeld) a.out = mirror(a.p, mouse);
+    } else {
+      a.out = v(mouse.x, mouse.y);
+      if (!altHeld) a.in = mirror(a.p, mouse);
+    }
+  }
+});
+
+canvas.addEventListener('pointerdown', e => {
+  mouse = toLocal(e);
+  canvas.focus();
+
+  if (e.button === 2) return;   // handled in contextmenu
+
+  // The tool rows of the in-canvas menu are clickable.
+  const row = menuRowAt(mouse);
+  if (row >= 0) { setTool(MENU.tools[row]); return; }
+
+  canvas.setPointerCapture(e.pointerId);
+
+  if (tool === 'delete') {
+    const target = nearestSolid();
+    if (!target) { say('nothing to delete'); return; }
+    solids = solids.filter(s => s !== target);
+    // In the engine: Solids.destroySolid -> forgetSolid + destroyEntity +
+    // markTopologyDirty, then syncSolids does a full EdgeTable rebuild.
+    say('deleted - EdgeTable rebuilt, EdgeBlockRefs recomputed');
+    return;
+  }
+
+  if (tool === 'poly') {
+    if (poly.verts.length >= 2 && dist(mouse, poly.verts[0]) < CLOSE_RADIUS * 1.6) { commitPolygon(); return; }
+    poly.verts.push(v(mouse.x, mouse.y));
+    return;
+  }
+
+  // Pen.
+  if (pen.anchors.length >= 2 && dist(mouse, pen.anchors[0].p) < CLOSE_RADIUS * 1.6) {
+    pen.dragging = true; pen.closing = true; pen.index = 0;
+    return;
+  }
+  pen.anchors.push(anchor(mouse));
+  pen.dragging = true; pen.closing = false; pen.index = pen.anchors.length - 1;
+});
+
+canvas.addEventListener('pointerup', e => {
+  if (!pen.dragging) return;
+  const a = pen.anchors[pen.index];
+  // A press that never moved is a corner point: zero-length handles, which is
+  // exactly the straight segment.
+  if (dist(toLocal(e), a.p) < DRAG_EPSILON && !pen.closing) {
+    a.in = v(a.p.x, a.p.y); a.out = v(a.p.x, a.p.y);
+  }
+  const wasClosing = pen.closing;
+  pen.dragging = false; pen.index = -1;
+  if (wasClosing) commitPenLoop();
+});
+
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (tool === 'pen' && pen.anchors.length) {
+    // Genuinely discards: nothing was registered with Solids. Fixes LE3.
+    pen.anchors = []; pen.dragging = false; pen.closing = false;
+    say('discarded - nothing was ever registered (LE3)');
+  } else if (tool === 'poly' && poly.verts.length) {
+    commitPolygon();
+  }
+});
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Alt') altHeld = true;
+  if (e.key === '1') { tool = 'pen'; say('pen tool'); }
+  if (e.key === '2') { tool = 'poly'; say('polygon tool - today’s behaviour, plus a preview'); }
+  if (e.key === '3') { tool = 'delete'; say('delete tool - nearest mean vertex point'); }
+  if (e.key === 'r' || e.key === 'R') { seed(); say('reset'); }
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    if (tool === 'pen') pen.anchors.pop();
+    if (tool === 'poly') poly.verts.pop();
+  }
+  if (e.key === 'Escape') {
+    pen.anchors = []; pen.dragging = false; pen.closing = false; poly.verts = [];
+    say('discarded');
+  }
+});
+window.addEventListener('keyup', e => { if (e.key === 'Alt') altHeld = false; });
+
+seed();
+say('press 1 / 2 / 3 to switch tools');
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

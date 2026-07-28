@@ -17,9 +17,4 @@ class PhysicsConstantsTest {
         assertThat(PhysicsConstants.AIR_RESISTANCE.getValue()).isCloseTo(1f, within(0.0001f));
     }
 
-    @Test
-    void defaultFrictionMatchesDocumentedValue() {
-        assertThat(PhysicsConstants.DEFAULT_FRICTION.getValue()).isCloseTo(.005f, within(0.0001f));
-    }
-
 }

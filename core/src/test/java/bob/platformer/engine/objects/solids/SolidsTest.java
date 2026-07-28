@@ -1,5 +1,7 @@
 package bob.platformer.engine.objects.solids;
 
+import bob.platformer.engine.ecs.SolidRef;
+import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
@@ -53,8 +55,11 @@ class SolidsTest extends AcceptanceTest {
 
     @Test
     void drawDelegatesToEachSolidsDrawDebug() {
-        Solid solid = spy(new Solid());
-        Solids.getInstance().getSolids().add(solid);
+        // getSolids() returns a freshly-built list each call (derived from the ECS), so adding to it
+        // directly - as this test used to - is a no-op; instead register a real solid, then spy it
+        // and re-point its entity's SolidRef at the spy so Solids.draw() picks the spy up.
+        Solid solid = spy(Solids.createSolid());
+        PhysicsWorld.getInstance().world().set(solid.getEntity(), new SolidRef(solid));
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
 
         Solids.draw(shapeRenderer);

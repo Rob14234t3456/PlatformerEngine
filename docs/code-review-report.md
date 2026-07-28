@@ -70,58 +70,44 @@ implicitly expect different "shapes" of `FileHandle` (file vs. directory) despit
 
 ## 🟠 High
 
-### 3. Collision resolution accepts the first intersecting edge, not the nearest one
+### 3. ~~Collision resolution accepts the first intersecting edge, not the nearest one~~ (already fixed as of this writing)
 
-**Where:** [`Particle.java:47-69`](../core/src/main/java/bob/platformer/engine/objects/particles/Particle.java#L47-L69)
+**Where:** [`PhysicsSystem.java`](../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java) (formerly `Particle.java`)
 
-The nested loop over `solids` → `solid.getShape().getEdges()` keeps whichever qualifying intersection it
-finds **first** (guarded only by `Objects.isNull(onSolid)`), in registry/iteration order — not the one
-closest to the particle's starting position along the trajectory. The code even has a `TODO` acknowledging
-a related correctness gap (sharp-corner "catching" on triangles). At normal player speeds against simple,
-well-separated geometry this is invisible, but with fast motion, thin/overlapping solids, or corners, the
-particle can resolve against the wrong surface, or a nearer, intended surface can be skipped in favor of a
-farther one iterated earlier.
-
-**Suggested direction:** track the intersection with the smallest trajectory-parametric `t` across all
-solids/edges, and resolve against that one, instead of stopping at the first match.
+**Note:** this finding describes a bug that was apparently already fixed by the time this report was
+written - the version of the collision loop present at the time of writing (and faithfully ported
+into `PhysicsSystem.step` by the data-driven physics refactor, see
+[data-model.md](data-model.md)) already tracks the intersection with the smallest trajectory-parametric
+fraction across every solid/edge and resolves against that one, not whichever is iterated first. See
+`step_resolvesAgainstNearestIntersection_notFirstIteratedOne` in `ParticleTest`, which pins this
+as the current (correct) behaviour. The related sharp-corner "catching" gap noted by the code's own
+`TODO` (now in `PhysicsSystem.step`) is a separate, still-open concern.
 
 ---
 
-### 4. `Solids`' static list is only initialized by an unrelated, order-dependent side effect
+### 4. ~~`Solids`' static list is only initialized by an unrelated, order-dependent side effect~~ (resolved)
 
-**Where:** [`Solids.java:12-24`](../core/src/main/java/bob/platformer/engine/objects/solids/Solids.java#L12-L24), [`Particle.java:24-32`](../core/src/main/java/bob/platformer/engine/objects/particles/Particle.java#L24-L32), [`Main.java:44-48`](../core/src/main/java/bob/platformer/engine/Main.java#L44-L48)
+**Where:** [`Solids.java`](../core/src/main/java/bob/platformer/engine/objects/solids/Solids.java), [`PhysicsWorld.java`](../core/src/main/java/bob/platformer/engine/physics/PhysicsWorld.java)
 
-`Solids.createSolid()`, `clearSolids()`, `logic()`, and `draw()` all touch the static field
-`private static List<Solid> solids;` directly, without ever calling `getInstance()`. That field is only
-ever assigned inside the private `Solids()` constructor, which only runs the first time `getInstance()` is
-called. Today this works only because `Main.create()` happens to call `Player.getInstance()` (line 44)
-*before* constructing `EditorMenu` (line 48, whose constructor calls `Solids.createSolid()`), and
-`Player`'s superclass constructor (`Particle()`) happens to call `Solids.getInstance()` as a side effect
-(to cache a `Solids solids` field it doesn't strictly need). Reorder those two lines in `Main.create()` —
-or add any new code path that calls `Solids.createSolid()`/`logic()`/`draw()` before `Player` is ever
-constructed — and `solids` is `null`, throwing an immediate `NullPointerException`.
-
-**Suggested direction:** initialize `solids` at field-declaration time (`= new ArrayList<>()`) instead of
-inside the lazily-invoked constructor, removing the hidden ordering dependency entirely.
+**Resolved by the data-driven physics refactor (see [data-model.md](data-model.md)).** `Solids` no
+longer holds its own lazily-initialized static list at all - it's a thin view over
+`PhysicsWorld.getInstance().world()`, whose `World` (and the `ParticleTable`/`EdgeTable` alongside it)
+is constructed eagerly at field-declaration time (`PhysicsWorld`'s fields are all `final`,
+initialized where declared). There is no remaining lazy-singleton-as-side-effect ordering hazard.
 
 ---
 
-### 5. `Particle.onSolid` is `static`, but conceptually per-instance
+### 5. ~~`Particle.onSolid` is `static`, but conceptually per-instance~~ (resolved)
 
-**Where:** [`Particle.java:21`](../core/src/main/java/bob/platformer/engine/objects/particles/Particle.java#L21)
+**Where:** [`Particle.java`](../core/src/main/java/bob/platformer/engine/objects/particles/Particle.java)
 
-```java
-public static Solid onSolid;
-```
-
-This represents "what solid is *this particle* currently standing on," but it's declared `static`, so it's
-shared across every `Particle` instance that will ever exist. It's harmless today only because `Player` —
-the sole `Particle` subclass ever instantiated — is itself a singleton. Elsewhere it's referenced via the
-subclass name (`Player.onSolid` in [`Solid.java:30`](../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java#L30)), which is legal Java but a well-known lint smell (static member accessed through a subtype), and a
-readable hint that the field's "static-ness" wasn't a deliberate choice about *this* usage.
-
-**Suggested direction:** make `onSolid` (and `onSolidEdge`, which is already correctly instance-level) a
-plain instance field.
+**Resolved by the data-driven physics refactor.** Contact state is no longer a field at all - each
+particle's row in `ParticleTable` carries its own `contactEdgeRow` (see
+[data-model.md](data-model.md)), and `Particle.getContactSolid()`/`getContactEdge()` derive the
+answer per-instance from it. `ParticleTest`'s `eachParticleHasIndependentContactState` pins the fix:
+two particles landed on different solids (or one landed, one airborne) now hold correct, independent
+state simultaneously, where the old shared `static` field could only ever represent one particle's
+contact at a time.
 
 ---
 
@@ -173,15 +159,20 @@ means "getter" and "mutator" are the same method, which defeats the usual purpos
 instead of a public field and makes it easy to accidentally mutate state from code that only meant to read
 it.
 
-### 9. `Solid.getShape()` deep-copies and re-transforms the polygon on every call, with no caching
+### 9. ~~`Solid.getShape()` deep-copies and re-transforms the polygon on every call, with no caching~~ (resolved for collision; still true for debug draw)
 
-**Where:** [`Solid.java:35-37`](../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java#L35-L37), called from [`Particle.java:47-48`](../core/src/main/java/bob/platformer/engine/objects/particles/Particle.java#L47-L48) and [`Solids.java:50-52`](../core/src/main/java/bob/platformer/engine/objects/solids/Solids.java#L50-L52) via `drawDebug`
+**Where:** [`Solid.java`](../core/src/main/java/bob/platformer/engine/objects/solids/Solid.java), [`PhysicsWorld.java`](../core/src/main/java/bob/platformer/engine/physics/PhysicsWorld.java)
 
-`getShape()` always does `baseShape.cpy().transform(position)` — a fresh `ArrayList<Vector2>` plus a fresh
-`Vector2` per vertex. It's called once per solid per particle in `physicsStep()` *and again, independently,*
-by `drawDebug()` every frame — so each solid's full shape is rebuilt from scratch twice per frame per
-particle, none of it reused. Fine at the current scale (a handful of solids, one particle), but it's an
-avoidable per-frame allocation that will show up in GC pressure as solid/particle counts grow.
+**Resolved for the collision path by the data-driven physics refactor (see
+[data-model.md](data-model.md)):** the sweep (`PhysicsSystem.step`) now reads pre-flattened rows from
+`EdgeTable` and never calls `Solid.getShape()`. `PhysicsWorld.syncSolids()` still calls
+`getShape().getEdges()` internally, but only for solids whose topology or position actually changed
+since the last sync (a `shapeDirty` flag plus a per-entity remembered position), not once per
+solid *per particle* every single frame regardless of change.
+
+`Solid.drawDebug()` still calls `getShape()` directly and still rebuilds the polygon from scratch
+every frame it's drawn - unlike the collision path, debug rendering isn't currently routed through
+`EdgeTable`, so this half of the original finding stands.
 
 ### 10. `OscillatingSquare`'s motion is frame-rate dependent
 
@@ -191,11 +182,11 @@ avoidable per-frame allocation that will show up in GC pressure as solid/particl
 frameTime = (frameTime + .01f) % 2;
 ```
 
-Every other moving thing in the engine (`Particle.physicsStep`, `Player.controls`) scales its motion by
+Every other moving thing in the engine (`PhysicsSystem.step`, `Player.controls`) scales its motion by
 `Gdx.graphics.getDeltaTime()`. `OscillatingSquare` instead advances by a fixed `0.01` **per logic tick**,
 so its oscillation speed changes with frame rate — faster on a high-refresh-rate display, slower under
 load — unlike the delta-time-scaled physics it's meant to interact with (including carrying the player,
-per `Solid.logic()`'s `Player.onSolid == this` check).
+per `Solid.logic()`'s `Player.getInstance().getContactSolid() == this` check).
 
 ### 11. `AbstractMenu` leaks `this` to a global registry from inside its own constructor
 

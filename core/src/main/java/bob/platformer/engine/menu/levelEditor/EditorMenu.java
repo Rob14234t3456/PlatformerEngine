@@ -48,7 +48,7 @@ public class EditorMenu extends AbstractMenu {
         }
 
         Vector2 worldMousePosition = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
-        currentSolid.getBaseShape().addVertex(worldMousePosition);
+        currentSolid.addVertex(worldMousePosition);
     }
 
 }

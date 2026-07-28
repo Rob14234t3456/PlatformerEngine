@@ -17,13 +17,13 @@ class LevelSaverTest extends AcceptanceTest {
     @Test
     void writesOneCommaSeparatedLinePerSolidWithTrailingCommas() {
         Solid solidA = Solids.createSolid();
-        solidA.getBaseShape().addVertex(new Vector2(1f, 1f));
-        solidA.getBaseShape().addVertex(new Vector2(2f, 2f));
-        solidA.getBaseShape().addVertex(new Vector2(3f, 1f));
+        solidA.addVertex(new Vector2(1f, 1f));
+        solidA.addVertex(new Vector2(2f, 2f));
+        solidA.addVertex(new Vector2(3f, 1f));
 
         Solid solidB = Solids.createSolid();
-        solidB.getBaseShape().addVertex(new Vector2(5f, 5f));
-        solidB.getBaseShape().addVertex(new Vector2(6f, 6f));
+        solidB.addVertex(new Vector2(5f, 5f));
+        solidB.addVertex(new Vector2(6f, 6f));
 
         LevelSaver.saveSolidsToFile("save-format-level", Solids.getInstance().getSolids());
 
@@ -42,9 +42,9 @@ class LevelSaverTest extends AcceptanceTest {
         assertThat(levelDir.exists()).isFalse();
 
         Solid solid = Solids.createSolid();
-        solid.getBaseShape().addVertex(new Vector2(0f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 0f));
-        solid.getBaseShape().addVertex(new Vector2(1f, 1f));
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
 
         List<Solid> solids = Solids.getInstance().getSolids();
         LevelSaver.saveSolidsToFile("creates-missing-level", solids);

@@ -1,94 +1,119 @@
 package bob.platformer.engine.objects.particles;
 
+import bob.platformer.engine.ecs.ParticleRef;
+import bob.platformer.engine.ecs.SolidRef;
 import bob.platformer.engine.objects.solids.Solid;
-import bob.platformer.engine.objects.solids.Solids;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.g2d.Sprite;
+import bob.platformer.engine.physics.PhysicsWorld;
+import bob.platformer.engine.render.Positioned;
 import com.badlogic.gdx.math.Vector2;
 import util.geometry.Line2;
 
-import java.util.Objects;
-import java.util.Optional;
+/**
+ * A physics body: an ECS entity backed by a row in the shared {@code ParticleTable}.
+ *
+ * <p><b>Position</b> is buffer-only truth - {@link #getX()}/{@link #getY()} read straight from the
+ * particle row, and {@link #setPosition}/{@link #translate} write straight to it; there is no
+ * separate position field to drift out of sync. This is also why {@code Particle} no longer extends
+ * libGDX's {@code Sprite}: rendering is decoupled from physics entirely (see {@link Positioned}),
+ * with only the render-facing subclass ({@code Player}) still touching a {@code Batch}.
+ *
+ * <p><b>Velocity</b> is buffer-only truth for the same reason. It was briefly kept as a plain
+ * {@code Vector2} field synchronised into the row by a per-particle step method, but that only
+ * worked while stepping went <i>through</i> a {@code Particle}: once {@code Main.logic()} started
+ * stepping every row at once via {@link PhysicsWorld#step(float)}, gameplay writes to the field were
+ * silently discarded each frame (all input stopped having any effect, while gravity and collision -
+ * which live entirely in the row - kept working). {@link #getVx()}/{@link #getVy()},
+ * {@link #setVelocity}, and {@link #addVelocity} go straight to the row, so there is exactly one
+ * copy and no way to write to the wrong one.
+ *
+ * <p>Note that {@code Particle} exposes <b>no step method of its own</b>. Stepping is
+ * {@link PhysicsWorld#step(float)}'s job, over every row at once; a per-particle
+ * {@code physicsStep()} used to exist alongside it and was called only by tests, which is precisely
+ * how the discarded-velocity bug above went unnoticed - the tests pinned a code path the game never
+ * ran. Tests drive {@link PhysicsWorld#step(float)} like {@code Main} does.
+ *
+ * <p><b>Contact state</b> ({@code onSolid}/{@code onSolidEdge} in the old design) is now derived
+ * per-instance from the row's contact-edge index rather than stored in a field shared by every
+ * particle that will ever exist - see {@link #getContactSolid()}/{@link #getContactEdge()}.
+ */
+public class Particle implements Positioned {
 
-import static bob.platformer.engine.PhysicsConstants.*;
-
-public class Particle extends Sprite {
-
-    private final Solids solids;
-
-    public Vector2 velocity;
-
-    public static Solid onSolid;
-    public Line2 onSolidEdge;
+    private final int entity;
+    private final int row;
 
     public Particle() {
-        super();
-        setSize(1, 1);
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
 
-        velocity = new Vector2(0, 0);
-
-        solids = Solids.getInstance();
-        onSolid = null;
+        entity = physicsWorld.world().createEntity();
+        row = physicsWorld.particles().addParticle();
+        physicsWorld.world().set(entity, new ParticleRef(row));
     }
 
-    public void physicsStep() {
-        float delta = Gdx.graphics.getDeltaTime();
+    public int getEntity() {
+        return entity;
+    }
 
-        velocity.y += (GRAVITY.getValue() * delta);
-        velocity.add(velocity.cpy().scl(-AIR_RESISTANCE.getValue()).scl(delta));
+    public int getRow() {
+        return row;
+    }
 
-        // scale velocity by delta to check for intersection on this frame only
-        Vector2 displacement = velocity.cpy().scl(delta);
-        Line2 trajectory = new Line2(new Vector2(getX(), getY()), new Vector2(getX(), getY()).add(displacement));
+    @Override
+    public float getX() {
+        return PhysicsWorld.getInstance().particles().x(row);
+    }
 
-        onSolid = null;
-        onSolidEdge = null;
+    @Override
+    public float getY() {
+        return PhysicsWorld.getInstance().particles().y(row);
+    }
 
-        Solid bestSolid = null;
-        Line2 bestEdge = null;
-        Vector2 bestIntersection = null;
-        float bestFraction = Float.POSITIVE_INFINITY;
+    public float getVx() {
+        return PhysicsWorld.getInstance().particles().vx(row);
+    }
 
-        for (Solid solid : solids.getSolids()) {
-            for (Line2 edge : solid.getShape().getEdges()) {
-                Optional<Vector2> intersection = edge.intersection(trajectory);
-                if (intersection.isPresent()) {
-                    float determinant = edge.intersectionDeterminant(trajectory);
+    public float getVy() {
+        return PhysicsWorld.getInstance().particles().vy(row);
+    }
 
-                    // check if vectors are oriented with the normal i.e. ignore "escape" vectors
-                    // for this reason, we insist solid shapes are oriented clockwise
-                    // TODO check afterwards that the angle between the solid edge normal and the player position
-                    //  is positively oriented, so that the player doesn't get "caught" on the sharp corners of
-                    //  triangles
-                    if (determinant > 0) {
-                        // fraction of this frame's displacement at which the particle reaches the
-                        // intersection point, so that the nearest hit wins instead of whichever
-                        // solid/edge/corner happens to be iterated first
-                        float fraction = displacement.isZero() ? 0
-                            : intersection.get().cpy().dot(displacement) / displacement.len2();
+    public void setVelocity(float vx, float vy) {
+        PhysicsWorld.getInstance().particles().setVelocity(row, vx, vy);
+    }
 
-                        if (fraction < bestFraction) {
-                            bestFraction = fraction;
-                            bestSolid = solid;
-                            bestEdge = edge;
-                            bestIntersection = intersection.get();
-                        }
-                    }
-                }
-            }
+    public void addVelocity(float dvx, float dvy) {
+        setVelocity(getVx() + dvx, getVy() + dvy);
+    }
+
+    public void setPosition(float x, float y) {
+        PhysicsWorld.getInstance().particles().setPosition(row, x, y);
+    }
+
+    public void translate(float dx, float dy) {
+        setPosition(getX() + dx, getY() + dy);
+    }
+
+    /** The {@code Solid} this particle is currently resting on, or {@code null} if airborne. */
+    public Solid getContactSolid() {
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        int edgeRow = physicsWorld.particles().contactEdgeRow(row);
+        if (edgeRow < 0) {
+            return null;
         }
+        int ownerEntity = physicsWorld.edges().ownerEntity(edgeRow);
+        SolidRef solidRef = physicsWorld.world().get(ownerEntity, SolidRef.class);
+        return solidRef == null ? null : solidRef.solid;
+    }
 
-        if (Objects.nonNull(bestSolid)) {
-            velocity = new Line2(new Vector2(0, 0), displacement).parralelize(bestEdge)
-                .scl(1 - bestSolid.getFriction())
-                .scl(1 / delta); // unscale velocity by delta to give actual velocity
-            setPosition(bestIntersection.x, bestIntersection.y);
-
-            onSolid = bestSolid;
-            onSolidEdge = bestEdge;
+    /** The edge this particle is currently resting on, or {@code null} if airborne. */
+    public Line2 getContactEdge() {
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        int edgeRow = physicsWorld.particles().contactEdgeRow(row);
+        if (edgeRow < 0) {
+            return null;
         }
-
-        translate(velocity.x * delta, velocity.y * delta);
+        var edges = physicsWorld.edges();
+        return new Line2(
+            new Vector2(edges.x1(edgeRow), edges.y1(edgeRow)),
+            new Vector2(edges.x2(edgeRow), edges.y2(edgeRow)));
     }
 
 }

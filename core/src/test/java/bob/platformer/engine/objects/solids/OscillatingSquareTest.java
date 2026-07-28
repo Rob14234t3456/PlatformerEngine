@@ -15,7 +15,7 @@ class OscillatingSquareTest extends AcceptanceTest {
     void constructionSetsBaseSquareVerticesAndPositionOffset() {
         OscillatingSquare square = Solids.createOscillatingSquare();
 
-        List<Vector2> vertices = square.getBaseShape().getVertices();
+        List<Vector2> vertices = square.getBaseVertices();
         assertThat(vertices).hasSize(4);
         assertThat(vertices.get(0)).isEqualTo(new Vector2(0f, 0f));
         assertThat(vertices.get(1)).isEqualTo(new Vector2(0f, 1f));

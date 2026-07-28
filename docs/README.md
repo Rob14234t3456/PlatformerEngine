@@ -17,10 +17,12 @@ PlatformerEngine is a small [libGDX](https://libgdx.com/) 2D platformer prototyp
 |---|---|
 | [architecture.md](architecture.md) | High-level module map, runtime component graph, main game loop |
 | [physics-and-collision.md](physics-and-collision.md) | `Particle`/`Player`/`Solid` physics, collision detection algorithm |
+| [data-model.md](data-model.md) | The data-driven physics core: `FloatTable`-backed particle/edge tables, the ECS join between gameplay objects and rows, and how `Solid`s get flattened into edges |
 | [menu-system.md](menu-system.md) | `AbstractMenu`/`Menus`/`MenuOption`, the Debugger/Editor/FilesIO menus |
 | [level-format-and-io.md](level-format-and-io.md) | The `solids.csv` format, save/load flows |
 | [build-and-modules.md](build-and-modules.md) | Gradle module layout, build & run commands, asset pipeline |
 | [code-review-report.md](code-review-report.md) | Known bugs and architectural smells found while documenting the codebase |
+| [ideas/](ideas/) | Design notes for features that are **proposed, not implemented** — see [ideas/curve-solids.md](ideas/curve-solids.md) |
 
 ## Quick orientation
 

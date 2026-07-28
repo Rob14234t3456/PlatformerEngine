@@ -61,7 +61,7 @@ class EditorMenuTest extends AcceptanceTest {
 
         List<Solid> solids = Solids.getInstance().getSolids();
         assertThat(solids).hasSize(1);
-        assertThat(solids.get(solids.size() - 1).getBaseShape().getVertices()).containsExactly(worldPosition);
+        assertThat(solids.get(solids.size() - 1).getBaseVertices()).containsExactly(worldPosition);
     }
 
     @Test
@@ -91,7 +91,7 @@ class EditorMenuTest extends AcceptanceTest {
         assertThat(solids).hasSize(2);
         Solid secondSolid = solids.get(1);
         assertThat(secondSolid).isNotSameAs(firstSolid);
-        assertThat(secondSolid.getBaseShape().getVertices()).containsExactly(secondPosition);
+        assertThat(secondSolid.getBaseVertices()).containsExactly(secondPosition);
     }
 
 }
