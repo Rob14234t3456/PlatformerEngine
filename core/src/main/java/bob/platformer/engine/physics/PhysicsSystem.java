@@ -33,7 +33,7 @@ public final class PhysicsSystem {
     }
 
     /** Steps a single particle row: gravity/air-resistance integration, then the collision sweep. */
-    public static void step(PhysicsWorld physicsWorld, int row, float delta) {
+    private static void step(PhysicsWorld physicsWorld, int row, float delta) {
         ParticleTable particles = physicsWorld.particles();
         EdgeTable edges = physicsWorld.edges();
 
