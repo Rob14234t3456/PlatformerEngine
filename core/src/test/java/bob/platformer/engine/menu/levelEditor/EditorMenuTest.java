@@ -29,7 +29,42 @@ class EditorMenuTest extends AcceptanceTest {
     }
 
     @Test
-    void placeSolidsToggleOptionDefaultsToOffAndFlipsOnClick() {
+    void toolDefaultsToNoneAndOnePressActivatesThePolygonTool() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+
+        when(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)).thenReturn(true);
+        when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(3f, 4f));
+
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: None");
+        editorMenu.controls();
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+
+        editorMenu.getPointedOption().runAction();
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: Polygon");
+        editorMenu.controls();
+
+        assertThat(Solids.getInstance().getSolids()).hasSize(1);
+    }
+
+    @Test
+    void toolCycleWrapsNoneToPolygonToDeleteToNone() {
+        EditorMenu editorMenu = new EditorMenu(mock(Viewport.class));
+
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: None");
+
+        editorMenu.getPointedOption().runAction();
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: Polygon");
+
+        editorMenu.getPointedOption().runAction();
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: Delete");
+
+        editorMenu.getPointedOption().runAction();
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: None");
+    }
+
+    @Test
+    void leftClickWithNoToolActiveDoesNothing() {
         Viewport viewport = mock(Viewport.class);
         EditorMenu editorMenu = new EditorMenu(viewport);
 
@@ -37,16 +72,39 @@ class EditorMenuTest extends AcceptanceTest {
         when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(3f, 4f));
 
         editorMenu.controls();
+
         assertThat(Solids.getInstance().getSolids()).isEmpty();
-
-        editorMenu.getPointedOption().runAction();
-        editorMenu.controls();
-
-        assertThat(Solids.getInstance().getSolids()).hasSize(1);
     }
 
     @Test
-    void leftClickInPlaceModeAddsAVertexAtTheUnprojectedWorldPosition() {
+    void switchingToolsDiscardsTheInProgressPolygon() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();
+
+        when(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)).thenReturn(true);
+        Vector2 placedPosition = new Vector2(1f, 1f);
+        when(viewport.unproject(any(Vector2.class))).thenReturn(placedPosition);
+        editorMenu.controls();
+        editorMenu.controls();
+
+        // POLYGON -> DELETE -> NONE -> POLYGON: the round trip must not resume the old polygon
+        editorMenu.getPointedOption().runAction();
+        editorMenu.getPointedOption().runAction();
+        editorMenu.getPointedOption().runAction();
+
+        Vector2 afterSwitchPosition = new Vector2(9f, 9f);
+        when(viewport.unproject(any(Vector2.class))).thenReturn(afterSwitchPosition);
+        editorMenu.controls();
+
+        List<Solid> solids = Solids.getInstance().getSolids();
+        assertThat(solids).hasSize(2);
+        assertThat(solids.get(0).getBaseVertices()).containsExactly(placedPosition, placedPosition);
+        assertThat(solids.get(1).getBaseVertices()).containsExactly(afterSwitchPosition);
+    }
+
+    @Test
+    void leftClickWithThePolygonToolAddsAVertexAtTheUnprojectedWorldPosition() {
         Viewport viewport = mock(Viewport.class);
         EditorMenu editorMenu = new EditorMenu(viewport);
         editorMenu.getPointedOption().runAction();

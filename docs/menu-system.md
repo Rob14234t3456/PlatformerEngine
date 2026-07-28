@@ -41,9 +41,20 @@ classDiagram
         +screenshot()
     }
     class EditorMenu {
-        -boolean placeSolidMode
+        -EditorTool tool
         -Solid currentSolid
+        +cycleTool()
+        +discardInProgress()
         +addVertexAtCursor()
+        +cursorWorldPosition() Vector2
+    }
+    class EditorTool {
+        <<enumeration>>
+        NONE
+        POLYGON
+        DELETE
+        +getDisplayName() String
+        +next() EditorTool
     }
     class FilesIOMenu {
         +static String DEFAULT_SAVE_FILENAME
@@ -53,6 +64,7 @@ classDiagram
     AbstractMenu <|-- EditorMenu
     AbstractMenu <|-- FilesIOMenu
     AbstractMenu "1" *-- "*" MenuOption
+    EditorMenu --> EditorTool : active mode
     Menus "1" o-- "*" AbstractMenu : registry
     AbstractMenu ..> Menus : self-registers in constructor
 ```
@@ -102,8 +114,29 @@ Drawing follows the same "ask every menu, only the selected one renders" pattern
 | Menu | Toggle key | Options |
 |---|---|---|
 | `DebuggerMenu` | `F1` | Player X (read-only), Player Y (read-only), "Bring player to cursor" (teleport to mouse in world space), "Screenshot" (writes `screenshots/screenshot1.png` via `Gdx.files.external`) |
-| `EditorMenu` | `F2` | "Place solids: True/False" toggle. While enabled: **left-click** adds a vertex to the current polygon at the cursor's world position; **right-click** finalizes the current polygon and starts a new one via `Solids.createSolid()` |
+| `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below) |
 | `FilesIOMenu` | `F3` | "Save Level" / "Load Level" (both hardcoded to `tmp.csv`, see [level-format-and-io.md](level-format-and-io.md)), plus one auto-generated "loadLevel: `<name>`" option per subdirectory of `assets/levels/` |
+
+### Editor tool modes
+
+`EditorMenu` is modal: `EditorMenu.controls()` calls `super.controls()` (menu navigation) and then
+dispatches to a per-tool handler on an exhaustive `switch` over `EditorTool` — no `default` branch, so
+adding a tool to the enum is a compile error at the dispatch site rather than a silently ignored mode.
+
+| Tool | Left click | Right click |
+|---|---|---|
+| `None` | nothing | nothing |
+| `Polygon` | adds a vertex to the current polygon at the cursor's world position, creating the `Solid` via `Solids.createSolid()` on the first vertex | drops the in-progress solid reference |
+| `Delete` | nothing yet — stub for the delete tool | nothing yet |
+
+Switching tools runs `discardInProgress()` *before* the new tool becomes active, so in-progress state
+cannot survive a switch — otherwise placing two vertices, cycling away and back, then placing a third
+would silently continue the old polygon with nothing in the UI to show it.
+
+`cursorWorldPosition()` is the single place the world-space cursor is read
+(`viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()))`). It allocates a `Vector2` per
+call because `unproject` mutates and returns its argument; that is deliberate, since the tests mock
+`unproject` to return a shared instance and a scratch field would make the mocking misleading.
 
 Read-only rows like "Player x:"/"Player y:" in `DebuggerMenu` are implemented by giving the `MenuOption` a
 no-op `Runnable` (`AbstractMenu::doNothing`) — there's no dedicated "display-only" option type, so a
