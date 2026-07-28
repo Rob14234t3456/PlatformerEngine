@@ -12,8 +12,16 @@ assets/levels/
 └── wall-bouncin/solids.csv
 ```
 
-`FilesIOMenu` lists these directories at startup (`Gdx.files.internal("levels").list()`) and adds one
-"loadLevel: `<name>`" menu option per entry.
+`FilesIOMenu` lists these directories at startup (`LevelDirectory.levelsDirectory().list()`) and adds
+one "loadLevel: `<name>`" menu option per entry.
+
+The list is resolved from the **classpath** (`assets/` is on the desktop launcher's resource path;
+`src/test/resources/levels` supplies the fixtures under test), falling back to
+`Gdx.files.internal("levels")`. `Gdx.files.internal` alone is not enough because `FileHandle.list()`
+is the one operation with no classpath fallback — it resolves against the process working directory,
+so the list silently comes back empty whenever the JVM was not started from `assets/`. Note this read
+root is still separate from the `Gdx.files.local` root that `LevelSaver` writes to; reconciling them
+is [P1-10](backlog/part-1/10-level-list-refresh.md).
 
 ## `solids.csv` format
 
