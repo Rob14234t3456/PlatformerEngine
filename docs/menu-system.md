@@ -24,10 +24,13 @@ classDiagram
         -int CONTROL_TOGGLE
         -List~MenuOption~ menuOptions
         -int optionPointer
+        -String status
+        -GlyphLayout layout
         +controls()
         +draw(Batch, Viewport, ShapeRenderer, BitmapFont)
         +addOption(MenuOption)
         +getPointedOption() MenuOption
+        #setStatus(String)
         +doNothing()
     }
     class MenuOption {
@@ -95,12 +98,15 @@ sequenceDiagram
         Menus->>AM: controls()
         AM->>GDX: toggle key just pressed?
         AM->>Menus: selectMenu(this)
+        AM->>AM: setStatus("")
         alt this menu is selectedMenu
             AM->>GDX: UP/DOWN just pressed?
             AM->>AM: increment/decrement optionPointer (wraps via floorMod)
             AM->>GDX: ENTER just pressed?
             AM->>Opt: getPointedOption().runAction()
             Opt->>Opt: clickAction.run()
+            Opt-->>AM: RuntimeException
+            AM->>AM: setStatus(message), printStackTrace()
         end
     end
 ```
@@ -138,6 +144,22 @@ would silently continue the old polygon with nothing in the UI to show it.
 call because `unproject` mutates and returns its argument; that is deliberate, since the tests mock
 `unproject` to return a shared instance and a scratch field would make the mocking misleading.
 
+### Status line and failing actions
+
+`AbstractMenu` keeps a single `String status`, set by subclasses through `protected setStatus(String)`
+and rendered as an extra row below the options whenever it is non-blank. It is indented to `x + .1f`
+rather than the options' `x + .5f`, so it reads as a message rather than as an option the pointer can
+never reach. It persists until it is replaced or the menu's toggle key is pressed again — there is no
+timed expiry and no general toast/notification system.
+
+`controls()` wraps `getPointedOption().runAction()` in a `try`/`catch (RuntimeException)` that routes
+the exception's message (or its class name, when the message is null) into the status line and prints
+the stack trace to stderr. Without it, a `LevelLoader.loadLevel` on a missing file would propagate out
+of the render loop and take the application down. The catch deliberately lives here rather than inside
+`MenuOption.runAction()`: this is the only caller with somewhere to display the message, and wrapping
+the record would swallow failures for every other caller, tests included. `Error` is not caught — an
+`OutOfMemoryError` should still end the process.
+
 Read-only rows like "Player x:"/"Player y:" in `DebuggerMenu` are implemented by giving the `MenuOption` a
 no-op `Runnable` (`AbstractMenu::doNothing`) — there's no dedicated "display-only" option type, so a
 public `doNothing()` method exists on `AbstractMenu` purely to be passed around as a placeholder action.
@@ -145,7 +167,16 @@ public `doNothing()` method exists on `AbstractMenu` purely to be passed around 
 ## Layout
 
 Menus are positioned with a handful of instance/constant fields on `AbstractMenu`: a fixed `x`/`y` origin
-(`0.5, 0.5` world units from the top-left of the current viewport), `ROW_SPACING`/`ROW_HEIGHT` (both
-`0.2`), and a hardcoded `getDisplayWidth()` of `4` world units. There is no auto-sizing to fit the longest
-option's rendered text width, and no support for more than one menu being visible at once (e.g. an overlay
-combining the debugger readout with the editor controls).
+(`0.5, 0.5` world units from the top-left of the current viewport) and `ROW_SPACING`/`ROW_HEIGHT` (both
+`0.2`).
+
+The background box sizes itself to its contents. `getDisplayHeight()` counts the options plus the status
+row when the status is non-blank; `getDisplayWidth(BitmapFont)` measures every option's current display
+text — and the status — with a reused per-instance `GlyphLayout`, and returns the widest plus `1` world
+unit of indent and trailing pad, with a floor of `4` so short menus keep the appearance they had when the
+width was hardcoded. The font scale (`.0066f`) and the `ExtendViewport(12, 8)` are such that
+`layout.width` already comes back in world units, so no conversion is needed. Measuring needs the font,
+which `AbstractMenu` does not hold — it is threaded from `draw` through to `drawBackground`.
+
+There is still no support for more than one menu being visible at once (e.g. an overlay combining the
+debugger readout with the editor controls).
