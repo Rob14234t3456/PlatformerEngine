@@ -163,4 +163,4 @@ Note that `input()` runs before `logic()`, so a key press this frame can affect 
 | `bob.platformer.engine.physics.store` | `FloatTable`, `FloatBufferAllocator` — the underlying flat row storage |
 | `bob.platformer.engine.ecs` | `World` and its components (`ParticleRef`, `EdgeBlockRef`, `SolidRef`) — the minimal entity/component join between gameplay objects and physics rows |
 | `bob.platformer.engine.render` | `Positioned`, `Renderable` — decouples the render pipeline from how position is actually stored |
-| `util.geometry` | `Line2`, `Polygon2` — shape/intersection math, backend-agnostic (no libGDX app dependency beyond `Vector2`); still used everywhere outside the hot collision-sweep loop |
+| `util.geometry` | `Line2`, `Polygon2` — shape/intersection math, backend-agnostic (no libGDX app dependency beyond `Vector2`); still used everywhere outside the hot collision-sweep loop. Also `CubicSegment` and `CubicSolver`, the cubic Bézier primitives (evaluation, derivatives, curvature, closed-form real roots) — pure geometry, not yet referenced by anything in `bob.platformer.engine` |
