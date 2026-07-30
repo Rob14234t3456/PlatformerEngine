@@ -46,10 +46,17 @@ classDiagram
     class EditorMenu {
         -EditorTool tool
         -Solid currentSolid
+        -Solid deleteTarget
+        -Polygon2 deleteTargetShape
+        -Vector2 deleteTargetCentroid
+        -Vector2 deleteCursor
         +cycleTool()
         +discardInProgress()
         +addVertexAtCursor()
         +cursorWorldPosition() Vector2
+        +deleteControls()
+        +findDeleteTarget()
+        +draw(Batch, Viewport, ShapeRenderer, BitmapFont)
     }
     class EditorTool {
         <<enumeration>>
@@ -120,7 +127,7 @@ Drawing follows the same "ask every menu, only the selected one renders" pattern
 | Menu | Toggle key | Options |
 |---|---|---|
 | `DebuggerMenu` | `F1` | Player X (read-only), Player Y (read-only), "Bring player to cursor" (teleport to mouse in world space), "Screenshot" (writes `screenshots/screenshot1.png` via `Gdx.files.external`) |
-| `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below) |
+| `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below). Also renders the delete-tool highlight, independent of whether this menu is open (see [Editor tool modes](#editor-tool-modes)) |
 | `FilesIOMenu` | `F3` | "Save Level" / "Load Level" (both hardcoded to `tmp.csv`, see [level-format-and-io.md](level-format-and-io.md)), plus one auto-generated "loadLevel: `<name>`" option per subdirectory of `assets/levels/` |
 
 ### Editor tool modes
@@ -133,16 +140,44 @@ adding a tool to the enum is a compile error at the dispatch site rather than a 
 |---|---|---|
 | `None` | nothing | nothing |
 | `Polygon` | adds a vertex to the current polygon at the cursor's world position, creating the `Solid` via `Solids.createSolid()` on the first vertex | drops the in-progress solid reference |
-| `Delete` | nothing yet — stub for the delete tool | nothing yet |
+| `Delete` | destroys the highlighted target via `Solids.destroySolid`, or is a no-op with a status message when nothing is in pick range | nothing |
 
 Switching tools runs `discardInProgress()` *before* the new tool becomes active, so in-progress state
 cannot survive a switch — otherwise placing two vertices, cycling away and back, then placing a third
-would silently continue the old polygon with nothing in the UI to show it.
+would silently continue the old polygon with nothing in the UI to show it. `discardInProgress()` also
+clears the delete-tool's target fields, so the highlight cannot linger past a tool switch.
 
 `cursorWorldPosition()` is the single place the world-space cursor is read
 (`viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()))`). It allocates a `Vector2` per
 call because `unproject` mutates and returns its argument; that is deliberate, since the tests mock
 `unproject` to return a shared instance and a scratch field would make the mocking misleading.
+
+#### The delete tool's pick and highlight
+
+`deleteControls()` runs once per frame while `Tool: Delete` is active, before `draw()`. It reads the
+cursor, then calls `findDeleteTarget()`, which walks `Solids.getInstance().getSolids()` once: for each
+solid it takes `getShape()` — position-transformed, so the pick tracks a moving `OscillatingSquare` —
+skips it if it has no vertices (an abandoned in-progress polygon, pre-[P1-08](backlog/part-1/08-discard-in-progress-solid.md)),
+and computes the **vertex mean** of what remains. This is deliberately the vertex mean and not the area
+centroid — they differ for a polygon with unevenly distributed vertices, and the vertex mean both is
+cheaper and tracks where a hand-drawn polygon's author actually clicked. The nearest mean to the cursor
+becomes the target, unless it is farther than `MAX_PICK_DISTANCE` (`10f` world units, compared as
+squared distance to skip a per-frame `sqrt`) — see
+[the backlog item](backlog/part-1/05-delete-tool.md#maximum-pick-distance) for why `10f`. Past that
+bound, or with nothing to target at all, `deleteTarget` stays `null`.
+
+The pick, its shape, and its centroid are cached in fields and read back by `draw()` and by the click
+handler — never recomputed in `draw()`, or the highlight and a same-frame click could disagree about
+which solid is being deleted. A left click either destroys `deleteTarget` and sets the status to
+`"deleted - no undo"`, or — when there is no target — sets it to `"nothing to delete"` (empty level) or
+`"nothing near the cursor - nothing deleted"` (something exists but nothing is in range).
+
+`EditorMenu` overrides `draw()` to render the highlight (target edges in red, a red cursor-to-centroid
+line, a small red cross on the centroid) whenever `tool == EditorTool.DELETE` and a target exists —
+**not** gated on `Menus.isSelected(this)`. That is a deliberate deviation from how every other menu
+draws: `Menus.controls()` calls `controls()` on every registered menu regardless of which one is
+selected, so `deleteControls()` — and the click it handles — runs even while the editor menu is closed.
+Gating the highlight on selection would let a click delete something with nothing shown on screen.
 
 ### Status line and failing actions
 

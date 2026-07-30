@@ -22,9 +22,11 @@ under the cursor to offer the close-the-loop affordance), so this item establish
 ### In scope
 
 - Nearest-centroid picking, recomputed every frame while the tool is active.
+- A maximum pick distance of `10f` world units — see
+  [Maximum pick distance](#maximum-pick-distance).
 - Red highlight rendering: target edges, cursor-to-centroid line, centroid cross.
 - Left click destroys the target via `Solids.destroySolid`.
-- Status-line feedback when there is nothing to delete.
+- Status-line feedback when there is nothing to delete, or nothing within pick range.
 
 ### Out of scope
 
@@ -42,6 +44,9 @@ under the cursor to offer the close-the-loop affordance), so this item establish
   keep their relative order.
 - With no solids in the level, nothing is highlighted, a click is a no-op, and the status line reads
   something like `nothing to delete`.
+- With every solid farther than `10f` from the cursor, nothing is highlighted, a click is a no-op, and
+  the status line reads something like `nothing near the cursor - nothing deleted`.
+- A successful delete sets the status line to something like `deleted - no undo`.
 - A particle resting on the deleted solid does not throw and simply becomes airborne
   ([01](01-contact-identity.md) + [03](03-destroy-solid.md) already guarantee this; assert it here
   because this is the first caller that produces the situation).
@@ -51,6 +56,8 @@ under the cursor to offer the close-the-loop affordance), so this item establish
   - clicking removes it and leaves the other two;
   - the pick is by **vertex mean**, not bounding-box centre or first vertex — use a solid whose
     vertex distribution makes those differ, so the test would fail if someone "simplified" it;
+  - a solid just inside `10f` is picked and deletable; a solid just outside it is not, even when it is
+    the nearest solid once the in-range one is gone;
   - clicking with an empty level does not throw.
 - `docs/menu-system.md` gains the delete tool.
 
@@ -89,8 +96,14 @@ Clear the field when the tool is switched away, or the highlight lingers.
 
 `AbstractMenu.draw` currently only draws when the menu is selected, and takes a `ShapeRenderer`
 already inside `begin(ShapeType.Line)` from `Main.draw()`. The highlight should draw whenever the
-delete tool is active — which requires the editor menu to be the selected menu anyway, so overriding
-`draw` in `EditorMenu` is sufficient. Set the colour, draw, and set it back:
+delete tool is active — overriding `draw` in `EditorMenu` is sufficient for that.
+
+This does **not** mean gating on menu selection: `Menus.controls()` calls `controls()` on every
+registered menu regardless of which one is selected, so `deleteControls()` (and the click it handles)
+runs even while the editor menu is closed. If the highlight were gated on selection, a click could
+delete something with nothing shown on screen. Draw it whenever `tool == DELETE`, independent of
+`Menus.isSelected(this)`, so the highlight always matches what a click will do. Set the colour, draw,
+and set it back:
 
 ```java
 shapeRenderer.setColor(Color.RED);
@@ -107,12 +120,17 @@ so the red overdraws them — no z-fighting concern with `ShapeType.Line`.
 
 ### Maximum pick distance
 
-Deliberately **unbounded**, as specified: a click anywhere targets *something*, possibly off-screen.
-The cursor-to-centroid line is what makes that legible before committing — if the line runs off the
-edge of the screen, the target is off-screen. This is called out as an
-[open question](../../ideas/curve-solids/proposal.md#remaining-open-questions) in the proposal;
-if it turns out to be annoying in use, adding a radius limit is a one-line follow-up and should be a
-separate item, not smuggled in now.
+Bounded at `MAX_PICK_DISTANCE = 10f` world units, compared as squared distance
+(`centroid.dst2(cursor) > MAX_PICK_DISTANCE * MAX_PICK_DISTANCE`) so no per-frame `sqrt` is needed.
+
+The viewport is `ExtendViewport(12, 8)`; half the diagonal of that minimum world size is
+`sqrt(6² + 4²) ≈ 7.21`, so `10f` covers everything visible at the minimum viewport size plus a margin,
+while still ruling out a target that is several screens away. See
+[the proposal's Decisions section](../../ideas/curve-solids/proposal.md#a-maximum-pick-distance-for-the-delete-tool)
+for the full rationale.
+
+Past the bound: no target, no highlight, no cursor line, and a click is a no-op that sets the status
+line rather than deleting the nearest-but-distant solid.
 
 ### Sequence
 
@@ -124,9 +142,17 @@ sequenceDiagram
     participant W as PhysicsWorld
     U->>E: move cursor, delete tool active
     E->>S: getSolids&#40;&#41;
-    E->>E: nearest centroid; draw red highlight + line
-    U->>E: left click
-    E->>S: destroySolid&#40;target&#41;
-    S->>W: forgetSolid, destroyEntity, markTopologyDirty
-    Note over W: next syncSolids does a full rebuild:<br/>EdgeBlockRefs recomputed,<br/>contact re-resolved per P1-01
+    E->>E: nearest centroid
+    alt nearest within MAX_PICK_DISTANCE
+        E->>E: draw red highlight + line
+        U->>E: left click
+        E->>S: destroySolid&#40;target&#41;
+        S->>W: forgetSolid, destroyEntity, markTopologyDirty
+        Note over W: next syncSolids does a full rebuild:<br/>EdgeBlockRefs recomputed,<br/>contact re-resolved per P1-01
+        E->>E: setStatus&#40;"deleted - no undo"&#41;
+    else nearest beyond MAX_PICK_DISTANCE, or no solids
+        Note over E: no highlight, no line
+        U->>E: left click
+        E->>E: setStatus&#40;"nothing near the cursor..."&#41;
+    end
 ```

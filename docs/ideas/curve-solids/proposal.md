@@ -75,6 +75,23 @@ See [Staging](#staging). The concrete reason is a dependency, not a preference:
 [the delete tool cannot be built correctly until stale contact rows are fixed](#le1--stale-contact-row-survives-an-edgetable-rebuild),
 and curve authoring cannot be built at all until there is a way to remove a shape you drew wrong.
 
+### A maximum pick distance for the delete tool
+
+The first draft left the delete tool's pick unbounded — a click anywhere in the level targets the
+nearest solid, however far away. That is now settled the other way: the pick is bounded at
+`MAX_PICK_DISTANCE = 10f` world units.
+
+The viewport is `ExtendViewport(12, 8)`; half the diagonal of that minimum world size is
+`sqrt(6² + 4²) ≈ 7.21`, so `10f` comfortably covers everything visible at the minimum viewport size
+plus a margin, while still ruling out a target that is several screens away and only reachable by
+scrolling the camera. Compared as squared distance against the vertex-mean centroid, so no per-frame
+`sqrt` is needed.
+
+What this costs: a solid placed more than 10 units from wherever the cursor currently is cannot be
+deleted until the camera (or the solid) is closer. That is the intended trade — see
+[Picking](#picking) for the rest of the reasoning, which previously argued the opposite. The mockup in
+`editor-mockup.html` still implements the unbounded pick and is now behind the spec on this point.
+
 ### Circle-versus-curve: the degree question
 
 > *"Would the circle–quadratic intersection then be a quartic? If so, and that wouldn't be too
@@ -355,10 +372,13 @@ polygon since it tracks where the author actually clicked.
 The pick recomputes every frame while the tool is active, so the highlight tracks the cursor
 continuously rather than only resolving on click.
 
-Worth considering (not specified, so flagged rather than assumed): a **maximum pick distance**, beyond
-which nothing is targeted. Without one, a click anywhere in the level deletes *something* — the nearest
-solid may be off-screen. The mockup implements an unbounded pick as specified, with the highlight line
-making the target unambiguous before the click lands.
+The pick is bounded at a **maximum pick distance** of `10f` world units, beyond which nothing is
+targeted — see
+[the Decisions entry](#a-maximum-pick-distance-for-the-delete-tool) for the rationale. Without a bound,
+a click anywhere in the level would delete *something* — the nearest solid might be off-screen. The
+mockup in `editor-mockup.html` still implements the unbounded pick this document originally specified
+and is now behind the spec on this point; the highlight line remains useful regardless, since it makes
+an in-range-but-off-screen-ish target unambiguous before the click lands.
 
 #### Visual feedback
 
@@ -963,6 +983,4 @@ means the curve version is applying an already-working pattern rather than inven
   [degree analysis](#circle-versus-curve-the-degree-question) says quadratics keep it closed-form and
   cubics do not, so this question and the one above are really the same question — answering "yes,
   eventually" to the circle model answers "quadratics" to the bake.
-- **Maximum pick distance for the delete tool?** See [Picking](#picking) — unbounded as specified, but
-  a radius limit would prevent an off-screen solid from becoming the unintended target.
 - **Are moving curve solids in?** [Part 3](#part-3--moving-curve-solids-approval-open), approval open.
