@@ -1,13 +1,14 @@
 # P2-08 — `CurveTable` and the bake seam
 
-**Stage:** 3 · **Depends on:** [04](04-curve-validator.md), [07](07-tessellation.md),
+**Stage:** 3 · **Depends on:** [04](04-curve-validator.md),
 [part-1/01](../part-1/01-contact-identity.md) · **Blocks:** [09](09-curve-sweep.md),
 [10](10-contact-advection.md), [11](11-broad-phase.md)
 
 ## Context
 
-The gate into stage 3. Everything before this runs curves through `EdgeTable` as tessellated lines;
-from here the sweep reads curve rows directly.
+The gate into stage 3, and the item that makes curves collidable at all. Curve solids are rendered
+but not collidable before this — [07](07-tessellation.md) deliberately does not route them through
+`EdgeTable`, so this table is the *only* physics representation a curve ever has.
 
 This item **decides the one question the proposal deliberately left open**: whether `CurveTable`
 stores cubics or baked quadratics. Authoring stays cubic either way — that decision is settled and
@@ -37,10 +38,11 @@ root solver.
 ### Out of scope
 
 - The sweep itself — [09](09-curve-sweep.md). At the end of this item the table is populated and
-  unread; `EdgeTable` tessellation from [07](07-tessellation.md) is still what collides.
+  unread, and curve solids are still non-collidable.
 - Contact advection — [10](10-contact-advection.md).
-- Removing the tessellation. It stays permanently for debug draw and as [09](09-curve-sweep.md)'s
-  differential oracle.
+- Any change to `EdgeTable`. It holds polygon edges, exclusively, before and after this item.
+  [07](07-tessellation.md)'s tessellation stays permanently for debug draw and as
+  [09](09-curve-sweep.md)'s differential oracle, and is not a collision representation at any point.
 
 ## Definition of done
 
@@ -78,6 +80,20 @@ Stride 7 if the bake targets quadratics (six control floats plus friction).
   cycles within the block and does not point outside it, and a second curve solid's block does not
   overlap the first's.
 - Moving a curve solid rewrites its block in place without changing row count.
+
+### Debug draw follows the bake
+
+[07](07-tessellation.md)'s debug draw tessellates the **authored** cubics, because at that point
+there is nothing else. Once a baked form exists it becomes the thing physics actually uses, so debug
+draw must tessellate from `CurveTable`'s rows instead.
+
+- Curve debug draw reads `CurveTable`, not `CurveSolid.getLoop()`.
+- A bake that loses accuracy is therefore *visible*, rather than being hidden behind a correctly
+  drawn authored curve while the particle collides with something slightly different.
+
+This keeps "what you see is what collides" true across the bake seam — the property
+[07](07-tessellation.md) wanted from drawing the tessellated form, carried into stage 3. The cost is
+a second tessellation consumer, which is why `flatten` takes its tolerance as a parameter.
 
 ### Particle contact state
 
@@ -123,6 +139,13 @@ Write `nextRow` during the rebuild, where the block's `[start, start + count)` e
 
 ### Two tables, one sweep
 
-`EdgeTable` and `CurveTable` coexist permanently. A level can mix polygons and curves freely, and
-[09](09-curve-sweep.md) resolves hits from both into one shared "best hit". Nothing here should make
-either table conditional on the other being empty.
+`EdgeTable` and `CurveTable` coexist permanently, and partition the world: **polygons in one, curves
+in the other, nothing in both**. A level can mix them freely, and [09](09-curve-sweep.md) resolves
+hits from both into one shared "best hit". Nothing here should make either table conditional on the
+other being empty.
+
+The partition is the load-bearing part. Two collidable representations of the same surface do not
+average out — the nearest hit wins per-trajectory, so the effective surface becomes the union of the
+two, correct on convex arcs and floating by up to one tolerance on concave ones. Keeping curves out
+of `EdgeTable` from [07](07-tessellation.md) onward is what makes that unrepresentable rather than
+something a later item has to remember to undo.

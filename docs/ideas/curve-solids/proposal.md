@@ -129,9 +129,9 @@ sweep reads. Nothing on the hot path ever sees the authored form.
 flowchart LR
     A["CurveSolid<br/>authored cubics<br/><i>pen tool, level file</i>"]
     B["CurveTable<br/>baked segments<br/><i>swept by PhysicsSystem</i>"]
-    C["EdgeTable<br/>tessellated lines<br/><i>stage 2 only, plus debug draw</i>"]
+    C["tessellated polyline<br/><i>rendering, and stage 3's test oracle</i>"]
     A -->|"syncSolids: subdivide to tolerance"| B
-    A -.->|"stage 2 / rendering"| C
+    A -.->|"flatten to tolerance"| C
 ```
 
 So: **author cubic, bake quadratic.** Cubic→quadratic subdivision is standard and well-understood — it
@@ -152,9 +152,9 @@ What this costs, stated plainly:
   introduces no new corners.
 - The bake runs in `syncSolids`, so it is on the topology-change path, not the per-frame path.
 
-**This decision does not have to be made now.** [Stage 2](#staging) tessellates to `EdgeTable`
-regardless, and the bake seam is what makes the table degree cheap to change later. It is recorded here
-so the authoring choice is not accidentally read as constraining the physics representation.
+**This decision does not have to be made now.** No curve is collidable until the table exists, and
+the bake seam is what makes the table degree cheap to change later. It is recorded here so the
+authoring choice is not accidentally read as constraining the physics representation.
 
 ---
 
@@ -166,16 +166,29 @@ Reordered from the first draft to put the editor work first, per the decision ab
 |---|---|---|
 | **0** | [Fix the existing editor bugs](#existing-editor-bugs) | Delete depends on the contact-row fix; everything depends on winding being visible |
 | **1** | [Delete tool](#the-delete-tool) | The first destructive editor operation; establishes `Solids.destroySolid` and the pick/highlight machinery the pen tool reuses |
-| **2** | [Pen tool](#the-pen-tool), curves flattened to `EdgeTable` | All the authoring, format, and validation work — the bulk of the calendar time — with **zero new physics code** |
+| **2** | [Pen tool](#the-pen-tool), curves tessellated for rendering | All the authoring, format, and validation work — the bulk of the calendar time — with **zero new physics code** |
 | **3** | [Exact curve sweep + parameter-space contact](#part-2--curve-physics) | The actual mechanic, running on geometry that is already known-good |
 | **4** | [Moving curve solids](#part-3--moving-curve-solids-approval-open) | Approval open |
 
-Stage 2 is not a throwaway. The tessellation is needed permanently for debug draw and as the broad
-phase's fallback, and it makes an excellent differential test oracle for stage 3 — a fine tessellation
-and the exact solve should agree to within tessellation error, the same way `EdgeMathTest` pins
-`EdgeMath` against `Line2`. Its validation is also a *discrete* simple-polygon test, far easier to get
-right than curve/curve intersection, so the validator can be written and tested before it has to be
-correct on curves.
+> **Superseded, and recorded rather than rewritten.** This document's first draft had stage 2 flatten
+> curves into `EdgeTable` and collide them as line segments, so a curve would be walkable several
+> items earlier. The backlog dropped that — see
+> [part-2/README](../../backlog/part-2/README.md) and
+> [part-2/07](../../backlog/part-2/07-tessellation.md). Those rows must be withdrawn again the
+> moment the exact sweep lands, and a curve present in both tables fails *silently*: nearest-hit-wins
+> means the chord wins on concave arcs, leaving the particle resting a tolerance above the real
+> surface. The backlog is authoritative where the two differ.
+
+Stage 2 is still not a throwaway, but for narrower reasons than the first draft claimed. The
+tessellation is needed permanently for debug draw and as the broad phase's fallback, and it makes an
+excellent differential test oracle for stage 3 — a fine tessellation and the exact solve should agree
+to within tessellation error, the same way `EdgeMathTest` pins `EdgeMath` against `Line2`. All three
+want the flattening *algorithm*; none of them want edge rows. Its validation is also a *discrete*
+simple-polygon test, far easier to get right than curve/curve intersection, so the validator can be
+written and tested before it has to be correct on curves.
+
+What stage 2 no longer buys is a playable curve. Nothing is walkable until the whole of stage 3 —
+table, sweep, and contact advection — has landed.
 
 ---
 
@@ -931,8 +944,11 @@ means the curve version is applying an already-working pattern rather than inven
 - **The sharp-corner TODO** in `PhysicsSystem.step` (particles catching on triangle corners) is not
   fixed by curves, and joints between segments are still corners. Curves reduce how often it is hit;
   they do not remove it.
-- **Debug draw.** `Solid.drawDebug` draws edges via `ShapeRenderer.line`. Curves need flattening for
-  *rendering* regardless — which is what makes [stage 2](#staging) cheap.
+- **Debug draw.** `Solids.draw` walks `EdgeTable` rows and draws each via `ShapeRenderer.line`, so
+  polygons render straight off the physics representation. Curves cannot: they are not in that table
+  (and must not be — see the note under [Staging](#staging)), so they need a flattening pass of their
+  own for *rendering* regardless. That pass is [stage 2](#staging)'s, and it is needed whether or not
+  any physics exists.
 
 ---
 

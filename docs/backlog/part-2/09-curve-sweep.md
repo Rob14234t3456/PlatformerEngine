@@ -1,7 +1,8 @@
 # P2-09 — Trajectory versus curve in `PhysicsSystem`
 
 **Stage:** 3 · **Depends on:** [01](01-trajectory-fraction.md), [02](02-cubic-primitives.md),
-[08](08-curve-table-and-bake.md) · **Blocks:** [10](10-contact-advection.md)
+[07](07-tessellation.md), [08](08-curve-table-and-bake.md) · **Blocks:**
+[10](10-contact-advection.md)
 
 ## Context
 
@@ -42,7 +43,8 @@ degrades further, to a plain quadratic.
   and therefore flies off convex arcs and sinks into concave ones. That is expected here and is
   exactly what 10 fixes.
 - Broad phase — [11](11-broad-phase.md).
-- Removing the tessellation path.
+- Removing [07](07-tessellation.md)'s tessellation. It is the renderer and this item's oracle, and it
+  was never a collision path, so there is nothing here to remove.
 
 ## Definition of done
 
@@ -59,6 +61,15 @@ degrades further, to a plain quadratic.
 - Nearest-hit-wins across **both** tables: the smallest `u` over all curve rows and all edge rows
   wins, so a level mixing the two resolves correctly. Test with a particle whose trajectory crosses a
   curve and an edge in the same frame, in each order.
+- **The tables partition the world.** A level of polygons and curve solids produces `EdgeTable` rows
+  for the polygons only — assert a curve solid contributes zero. This is the assertion that keeps the
+  double-collision failure described in [07](07-tessellation.md) and
+  [08](08-curve-table-and-bake.md) unreachable, and it is cheap to state now precisely because no
+  item ever wired the other arrangement up.
+- A curve solid whose segments are all **degenerate** (control points on the chord) collides
+  identically to the equivalent `Solid`: same hit point, same normal, same trajectory fraction. This
+  is the collision-level half of the equivalence [07](07-tessellation.md) asserts at the polyline
+  level, and it doubles as the sign check below.
 - Differential test against tessellation: for random valid curves and random trajectories, the exact
   hit point agrees with a fine tessellation's hit point to within tessellation error. This is the
   `EdgeMathTest`-against-`Line2` pattern applied to the thing it is most useful for.

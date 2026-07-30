@@ -62,9 +62,12 @@ a capability one.
   genuinely discards, because there was never anything to discard.
 - Closing produces a `CurveSolid` whose loop is closed (`isClosed()`), clockwise, and passes
   [04](04-curve-validator.md).
-- A loop drawn entirely with corner points produces a `CurveSolid` that behaves identically to the
-  equivalent polygon under [07](07-tessellation.md)'s flattening. Test this — it is the assertion
-  that the degenerate-cubic equivalence actually holds in the implementation, not just on paper.
+- A loop drawn entirely with corner points produces a `CurveSolid` whose flattened polyline is
+  exactly the equivalent polygon's vertices, under [07](07-tessellation.md)'s tessellation. Test
+  this — it is the assertion that the degenerate-cubic equivalence actually holds in the
+  implementation, not just on paper. The collision-level counterpart (same hit point, same normal as
+  the equivalent `Solid`) is [09](09-curve-sweep.md)'s, since nothing collides with a curve until
+  then.
 - Closing an invalid loop is refused with the validator's diagnostic in the
   [status line](../part-1/09-menu-status-line.md), and the in-progress loop is **kept**, not
   discarded — losing the author's work because the last segment crossed an earlier one is the worst

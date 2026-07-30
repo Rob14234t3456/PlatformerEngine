@@ -1,59 +1,72 @@
-# P2-07 — Flatten curves into `EdgeTable`
+# P2-07 — Tessellate curves for rendering
 
-**Stage:** 2 · **Depends on:** [03](03-curve-solid.md) · **Blocks:** [06](06-curves-csv-io.md),
-[08](08-curve-table-and-bake.md)
+**Stage:** 2 · **Depends on:** [03](03-curve-solid.md) · **Blocks:** [09](09-curve-sweep.md)
 
 ## Context
 
-This is the item that makes curves **playable with zero new physics code**. A `CurveSolid` is
-tessellated into line segments and appended to the existing
-[`EdgeTable`](../../../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java), where the
-existing sweep collides with it like any other edge. Everything authored in
-[05](05-pen-tool.md) becomes real geometry immediately, and the entire stage-2 body of work —
-authoring, format, validation — can be finished and used before a single line of curve math enters
-`PhysicsSystem`.
+Curves have to become line segments somewhere: there is no Bézier primitive in `ShapeRenderer`, and
+none in GL. This item is that conversion, and **only** that conversion — a `CurveSolid` is flattened
+into a polyline for **rendering**, cached under the existing `shapeDirty` protocol.
 
-It is explicitly **not a throwaway**:
+It deliberately does **not** write those segments into
+[`EdgeTable`](../../../core/src/main/java/bob/platformer/engine/physics/EdgeTable.java).
 
-- Curves need flattening for **debug draw** regardless — `Solid.drawDebug` renders edges via
-  `ShapeRenderer.line`, and there is no Bézier primitive.
-- It is the broad phase's fallback.
-- It is an excellent **differential test oracle** for [09](09-curve-sweep.md): a fine tessellation
-  and the exact solve should agree to within tessellation error, the same way `EdgeMathTest` pins
-  `EdgeMath` against `Line2`.
+An earlier revision of this item did, on the reasoning that it would make curves playable with zero
+new physics code, ahead of [08](08-curve-table-and-bake.md) and [09](09-curve-sweep.md). That was
+dropped, because those rows have to be removed again the moment the exact sweep lands, and getting
+the removal wrong fails silently:
+
+> With a curve solid in **both** tables, every curve is tested twice and the nearest hit wins. On a
+> convex arc the true curve bulges toward the particle and the exact math wins, correctly. On a
+> concave arc the chord spans the dip and is reached first, so the particle rests up to one
+> tolerance *above* the real surface, on an invisible faceted floor. 09's differential test does not
+> catch it — that compares `CurveMath` against a fine tessellation in isolation, and both halves
+> pass while the assembled system is wrong.
+
+Not building the collision path means never having to dismantle it correctly. It also means
+[08](08-curve-table-and-bake.md) no longer lands populated-but-unread: its rows go live at 09, with
+no window in which two representations of the same surface are both collidable.
+
+Nothing this item is *for* is lost by that. Flattening is still needed for debug draw, still needed
+as [09](09-curve-sweep.md)'s differential oracle, and still what [11](11-broad-phase.md) would fall
+back on. All three want `CurveTessellator.flatten`; none of them want edge rows.
 
 ## Scope
 
 ### In scope
 
 - Tolerance-driven adaptive subdivision of a cubic into line segments.
-- `PhysicsWorld.syncSolids` learning about curve solids: full rebuild and in-place block rewrite,
-  mirroring the polygon paths.
+- `CubicSegment.split(t)`, which the subdivision needs and
+  [02](02-cubic-primitives.md) did not add.
+- A per-solid flattened cache, in **base-shape** space, invalidated by `shapeDirty`.
 - Debug draw for curve solids.
 
 ### Out of scope
 
-- `CurveTable`, the bake to quadratics, any exact curve math — [08](08-curve-table-and-bake.md) and
-  [09](09-curve-sweep.md).
-- Contact `t`. A particle on a tessellated curve is on an *edge*, with edge contact semantics. The
-  slide mechanic does not exist yet and will still staircase; that is expected and is the whole
-  reason stage 3 exists.
-- Broad phase — [11](11-broad-phase.md).
+- Any physics. Curve solids are not collidable at the end of this item, and `PhysicsWorld.syncSolids`
+  is untouched — no curve rows in `EdgeTable`, no `EdgeBlockRef` for a curve solid. Collision arrives
+  in [08](08-curve-table-and-bake.md) and [09](09-curve-sweep.md), against the exact curve.
+- `CurveTable`, baking — [08](08-curve-table-and-bake.md).
+- Filled rendering of the world. This item produces the polyline and draws it with
+  `ShapeRenderer.line`, matching how polygons render today. Triangulating that polyline into a
+  textured mesh is the production renderer's job and a separate item.
 
 ## Definition of done
 
 - `CurveTessellator.flatten(CubicSegment, float tolerance)` returns a polyline whose maximum
   deviation from the true curve is within `tolerance`.
-- `PhysicsWorld.syncSolids` writes curve solids' flattened edges into `EdgeTable` alongside polygons,
-  recording an `EdgeBlockRef` per curve solid exactly as it does per solid.
-- A curve solid tessellated from a loop of corner-point cubics produces **exactly** the same edge rows
-  as the equivalent `Solid` — the degenerate-cubic equivalence, asserted at the table level.
-- A particle dropped onto a tessellated curve lands on it and does not fall through, at a tolerance
-  that produces segments comparable to a per-frame displacement.
-- Winding survives tessellation: the flattened polyline of a clockwise loop is clockwise, so
-  `PhysicsSystem`'s `determinant > 0` filter accepts hits from the outside. Test with a particle
-  falling onto the top of a curve, which is the case that fails if it does not.
-- Debug draw renders curve solids.
+- `CubicSegment.split(float t)` returns the two sub-segments, each exactly on the original curve.
+- `CurveSolid` caches its flattened base-space polyline, recomputed only when `shapeDirty` is set.
+  Assert the cache is not rebuilt on a position change — translation is an isometry, so the
+  tessellation is identical and only the transform moves.
+- Debug draw renders curve solids, at their world position, from that cache.
+- A loop of corner-point (degenerate) cubics flattens to exactly the corner points — the same
+  polyline the equivalent `Solid` would draw. This is the cheap version of the equivalence check;
+  the collision-level version now lives in [09](09-curve-sweep.md), against a straight cubic.
+- Winding survives tessellation: the flattened polyline of a clockwise loop is clockwise. The
+  consequence has moved — it is now [08](08-curve-table-and-bake.md)'s bake that has to preserve it
+  for `PhysicsSystem` to accept hits from the outside — but flattening is where it is cheapest to
+  assert, and a renderer that silently reverses winding would mislead every later diagnosis.
 - Segment count is reported somewhere findable (the [status line](../part-1/09-menu-status-line.md),
   or `DebuggerMenu`) — the tolerance/count trade-off is the thing that will need tuning and is
   invisible otherwise.
@@ -62,8 +75,13 @@ It is explicitly **not a throwaway**:
 
 ### Subdivision
 
-Adaptive, on a flatness criterion, rather than a fixed count. The standard flatness test for a cubic
-is the distance of the control points `p1`, `p2` from the chord `p0 → p3`:
+Adaptive, on a flatness criterion, rather than a fixed count. Uniform sampling of `t` is the obvious
+alternative and is wrong: `t` is not arc length, so a segment with a tight turn and a long flat tail
+gets points bunched along the flat and spread across the turn — visible faceting exactly where the
+curve bends, and no principled value for the sample count.
+
+The standard flatness test for a cubic is the distance of the control points `p1`, `p2` from the
+chord `p0 → p3`:
 
 ```java
 static boolean isFlatEnough(CubicSegment s, float tolerance) {
@@ -89,42 +107,43 @@ left  = (p0, q0, r0, s)
 right = (s, r1, q2, p3)
 ```
 
+Pure lerps — no evaluation of the cubic polynomial, so `CubicSegment.at` is not on this path.
 Subdivision points lie *on* the curve with matching tangents, so the split introduces no new corners.
 
 ### Tolerance
 
-Physics tolerance and render tolerance are different numbers and should be different constants.
-Physics wants segments short enough that the discrete facets are below the player's scale (the player
-renders at roughly `.3` world units); rendering wants whatever looks smooth. Start both at `.02f` and
-separate them if they diverge — but declare them separately from day one so the divergence is a value
-change, not a refactor.
+One constant now: `RENDER_TOLERANCE`, whatever looks smooth. The earlier split into a separate
+physics tolerance is gone with the physics path — tessellation is no longer what collides, so there
+is no second consumer with a different requirement.
 
-### `syncSolids`
+[09](09-curve-sweep.md)'s differential oracle passes its own, much finer, value explicitly. Keep
+`flatten`'s tolerance a parameter rather than reading the constant internally, so the test can do
+that without a seam.
 
-`syncSolids(List<Solid>)` is called from `Main.logic()` as
-`physicsWorld.syncSolids(Solids.getInstance().getSolids())`. Rather than widen that signature — which
-would put curve solids into a `List<Solid>` and undo [03](03-curve-solid.md)'s sibling decision —
-have `PhysicsWorld` read the curve list itself, or add a parallel parameter:
+### Caching, and why base space
 
-```java
-public void syncSolids(List<Solid> solids, List<CurveSolid> curveSolids)
-```
+Cache the polyline in **base-shape** space, not world space, and apply `position` at draw time.
 
-Prefer the explicit parameter: `PhysicsWorld` reaching into `Solids` would invert the current
-dependency direction (`Solids` depends on `PhysicsWorld`, not the reverse) and create a cycle.
+This is the opposite of `EdgeTable`'s contract, which stores world-space rows precisely so the sweep
+never transforms (see the `EdgeTable` javadoc and #9). Both are right for their consumer: the sweep
+reads rows far more often than they change, so it wants the transform pre-applied; the renderer can
+push a transform down the graphics pipeline for free, and wants geometry that survives the solid
+moving.
 
-Then `rebuildAllEdges` appends polygons first, then curves, each getting an `EdgeBlockRef`. Order
-matters only for determinism, which the tests depend on — pick "polygons then curves" and pin it.
-
-The in-place `rewriteBlock` path is trickier for curves: a moving curve's tessellation could in
-principle produce a *different segment count* at a different position, which would break the
-fixed-block assumption. It does not, because tessellation depends only on the base shape's flatness
-and translation is an isometry — but that is exactly the kind of invariant that is true until someone
-adds scaling. Assert `flattened.size() == block.count` in `rewriteBlock` and fall back to
-`markTopologyDirty()` if it ever fails, rather than indexing past the end of the list.
+The payoff is that translation costs nothing — and [part-3](../part-3/)'s rotation costs nothing
+either, since it is also an isometry and the tessellation depends only on the base shape's flatness.
+A moving or rotating curve solid never re-tessellates.
 
 ### Debug draw
 
-`Solids.draw` iterates `getSolids()`. Add a matching curve pass. Drawing the *tessellated* form
-rather than sampling the curve independently is the point — what you see is then literally what
-collides, which is the LE5 principle applied to curves.
+`Solids.draw` currently walks `EdgeTable` rows and draws each as a line, which covers every polygon
+in the world in one allocation-free loop. Curve solids are not in that table and never will be, so
+add a second pass over `Solids.getCurveSolids()` drawing each cached polyline.
+
+Because there was never a curve-shaped `EdgeTable` row, this pass is written once and does not
+change when [09](09-curve-sweep.md) lands — the case where curves silently vanish from the debug
+view, having been dropped from `EdgeTable` without a replacement renderer, cannot arise.
+
+Draw the *tessellated* form rather than sampling the curve independently at draw time: what you see
+is then literally what the cache holds, which is the LE5 principle applied to curves.
+[08](08-curve-table-and-bake.md) carries that one step further, once a baked form exists.

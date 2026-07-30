@@ -38,7 +38,8 @@ path through the same `Solids` facade without widening those signatures into som
 - Validation of the *geometric* invariants (simplicity, regularity, reach, curvature) —
   [04](04-curve-validator.md). This item stores a `valid`/`validityChecked` pair and leaves the
   computation to that item.
-- `CurveTable`, baking, any physics — [07](07-tessellation.md) and [08](08-curve-table-and-bake.md).
+- `CurveTable`, baking, any physics — [08](08-curve-table-and-bake.md) and
+  [09](09-curve-sweep.md). Rendering is [07](07-tessellation.md).
 - Rotation or a pivot. [part-3](../part-3/) is approval-open; do not add a `rotation` field now.
 
 ## Definition of done

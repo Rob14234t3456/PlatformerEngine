@@ -37,7 +37,7 @@ flowchart TD
         O["04 validator"]
         P["05 pen tool"]
         Q["06 curves.csv"]
-        R["07 tessellation"]
+        R["07 tessellation (render)"]
         S["08 CurveTable + bake"]
         T["09 curve sweep"]
         U["10 contact advection"]
@@ -53,9 +53,10 @@ flowchart TD
     I --> E
     M --> N --> O --> P
     N --> R
-    R --> Q
+    O --> Q
     A --> S
     L --> T
+    R --> T
     S --> T --> U
     O --> S
     P1 --> P2

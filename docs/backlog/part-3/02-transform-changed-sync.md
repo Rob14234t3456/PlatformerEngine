@@ -64,7 +64,7 @@ concrete defect this item exists to prevent.
   called.
 - Row **count** never changes under rotation — rotation cannot change the segment count, so the
   in-place path stays valid. Assert it in `rewriteBlock` and fall back to `markTopologyDirty()` if it
-  ever fails, the same guard [part-2/07](../part-2/07-tessellation.md) adds for translation.
+  ever fails, the same guard [part-2/08](../part-2/08-curve-table-and-bake.md) adds for translation.
 - `lastSyncedRotation` is pruned by `forgetSolid`, exactly as `lastSyncedPosition` is — the
   [part-1/02](../part-1/02-solid-lifecycle-pruning.md) aliasing bug reproduces identically for any
   second map keyed by entity id. This is the most likely way to reintroduce a bug that has already
