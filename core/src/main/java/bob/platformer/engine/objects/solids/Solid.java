@@ -1,7 +1,6 @@
 package bob.platformer.engine.objects.solids;
 
 import bob.platformer.engine.objects.particles.player.Player;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -83,11 +82,6 @@ public class Solid {
      */
     public List<Vector2> getBaseVertices() {
         return Collections.unmodifiableList(baseShape.getVertices());
-    }
-
-    public void drawDebug(ShapeRenderer shapeRenderer) {
-        //getShape().getVertices().forEach(vertex -> shapeRenderer.circle(vertex.x, vertex.y, .1f, 10));
-        getShape().getEdges().forEach(line -> shapeRenderer.line(line.vector1, line.vector2));
     }
 
     /** Assigns this solid's ECS entity id; called once by {@link Solids} at registration time. */

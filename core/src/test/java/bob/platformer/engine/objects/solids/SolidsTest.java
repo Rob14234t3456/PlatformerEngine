@@ -1,7 +1,6 @@
 package bob.platformer.engine.objects.solids;
 
 import bob.platformer.engine.ecs.EdgeBlockRef;
-import bob.platformer.engine.ecs.SolidRef;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
@@ -14,7 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 class SolidsTest extends AcceptanceTest {
@@ -145,17 +143,30 @@ class SolidsTest extends AcceptanceTest {
     }
 
     @Test
-    void drawDelegatesToEachSolidsDrawDebug() {
-        // getSolids() returns a freshly-built list each call (derived from the ECS), so adding to it
-        // directly - as this test used to - is a no-op; instead register a real solid, then spy it
-        // and re-point its entity's SolidRef at the spy so Solids.draw() picks the spy up.
-        Solid solid = spy(Solids.createSolid());
-        PhysicsWorld.getInstance().world().set(solid.getEntity(), new SolidRef(solid));
+    void drawDrawsOneLineForEveryEdgeWorld() {
+        PhysicsWorld.getInstance().edges().addEdge(1f, 2f, 3f, 4f, 0f, 0);
+        PhysicsWorld.getInstance().edges().addEdge(2f, 3f, 5f, 8f, 0f, 1);
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
 
         Solids.draw(shapeRenderer);
 
-        verify(solid).drawDebug(shapeRenderer);
+        verify(shapeRenderer).line(1f, 2f, 3f, 4f);
+        verify(shapeRenderer).line(2f, 3f, 5f, 8f);
     }
 
+    @Test
+    void drawRendersRegisteredSolidsEdges() {
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
+        PhysicsWorld.getInstance().syncSolids(Solids.getInstance().getSolids());
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+
+        Solids.draw(shapeRenderer);
+
+        verify(shapeRenderer).line(0f, 0f, 1f, 0f);
+        verify(shapeRenderer).line(1f, 0f, 1f, 1f);
+        verify(shapeRenderer).line(1f, 1f, 0f, 0f);
+    }
 }

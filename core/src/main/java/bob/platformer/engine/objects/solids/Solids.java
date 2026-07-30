@@ -1,6 +1,7 @@
 package bob.platformer.engine.objects.solids;
 
 import bob.platformer.engine.ecs.SolidRef;
+import bob.platformer.engine.physics.EdgeTable;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.IntArray;
@@ -97,7 +98,10 @@ public final class Solids {
     }
 
     public static void draw(ShapeRenderer shapeRenderer) {
-        getInstance().getSolids().forEach(solid -> solid.drawDebug(shapeRenderer));
+        EdgeTable edges = PhysicsWorld.getInstance().edges();
+        for (int row = 0; row < edges.rowCount(); row++) {
+            shapeRenderer.line(edges.x1(row), edges.y1(row), edges.x2(row), edges.y2(row));
+        }
     }
 
 }
