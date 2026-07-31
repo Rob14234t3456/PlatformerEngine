@@ -120,14 +120,15 @@ sequenceDiagram
 
 Drawing follows the same "ask every menu, only the selected one renders" pattern: `Menus.draw(...)` calls
 `draw(...)` on every registered menu, and each `AbstractMenu.draw` early-outs unless
-`Menus.isSelected(this)`.
+`Menus.isSelected(this)`. `EditorMenu` overrides `draw` to render its active tool's affordance *outside*
+that gate — see [Editor tool modes](#editor-tool-modes) for why.
 
 ## The three menus
 
 | Menu | Toggle key | Options |
 |---|---|---|
 | `DebuggerMenu` | `F1` | Player X (read-only), Player Y (read-only), "Bring player to cursor" (teleport to mouse in world space), "Screenshot" (writes `screenshots/screenshot1.png` via `Gdx.files.external`) |
-| `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below). Also renders the delete-tool highlight, independent of whether this menu is open (see [Editor tool modes](#editor-tool-modes)) |
+| `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below). Also renders the active tool's affordance — the polygon preview or the delete highlight — independent of whether this menu is open (see [Editor tool modes](#editor-tool-modes)) |
 | `FilesIOMenu` | `F3` | "Save Level" / "Load Level" (both hardcoded to `tmp.csv`, see [level-format-and-io.md](level-format-and-io.md)), plus one auto-generated "loadLevel: `<name>`" option per subdirectory of `assets/levels/` |
 
 ### Editor tool modes
@@ -139,7 +140,7 @@ adding a tool to the enum is a compile error at the dispatch site rather than a 
 | Tool | Left click | Right click |
 |---|---|---|
 | `None` | nothing | nothing |
-| `Polygon` | adds a vertex to the current polygon at the cursor's world position, creating the `Solid` via `Solids.createSolid()` on the first vertex | drops the in-progress solid reference |
+| `Polygon` | adds a vertex to the current polygon at the cursor's world position, creating the `Solid` via `Solids.createSolid()` on the first vertex; the polygon-so-far is previewed against the cursor (see below) | drops the in-progress solid reference |
 | `Delete` | destroys the highlighted target via `Solids.destroySolid`, or is a no-op with a status message when nothing is in pick range | nothing |
 
 Switching tools runs `discardInProgress()` *before* the new tool becomes active, so in-progress state
@@ -152,6 +153,37 @@ clears the delete-tool's target fields, so the highlight cannot linger past a to
 call because `unproject` mutates and returns its argument; that is deliberate, since the tests mock
 `unproject` to return a shared instance and a scratch field would make the mocking misleading.
 
+#### The polygon tool's rubber-band preview
+
+`Solids.draw` renders the committed vertices, but the edge being aimed does not exist until the click
+lands and the closing edge is implicit in `Polygon2.getEdges()`'s `(i + 1) % size` wrap — so without a
+preview, the shape you get is not the shape you see. `EditorMenu.draw` fills the gap with two white
+lines: from the last placed vertex to the cursor, and from the cursor back to the *first* vertex, so
+the polygon that would exist on the next click is fully enclosed on screen. Each committed vertex also
+carries a small white cross, which is the only way a double-placed vertex is visible at all.
+
+The geometry is decided by `static List<Line2> previewSegments(List<Vector2> placedVertices, Vector2 cursor)`
+— pure and package-private so the decision can be tested without a `ShapeRenderer` in play. It returns
+nothing for an empty polygon, and for a single vertex returns only the aiming line, since the closing
+line would be that same segment reversed.
+
+`polygonControls()` caches the frame's cursor in `polygonCursor`, for the same reason the delete tool
+caches its pick (below), and the placed vertex is a *copy* of it so a committed vertex never aliases
+live cursor state. Drawing reads `currentSolid.getShape().getVertices()`, not `getBaseVertices()`:
+`getShape()` applies the solid's position transform. A solid the editor creates sits at `(0, 0)` so
+the two coincide today, and the preview deliberately does not depend on that.
+
+White means live/provisional, per the
+[visual language](../ideas/curve-solids/proposal.md#visual-language). It is set explicitly rather than
+left to the default, because `AbstractMenu`'s background leaves the colour at a translucent white while
+the menu is open. Grey (committed in-progress geometry) and green (the close affordance) belong to the
+pen tool and are not used here.
+
+One artifact is known and left alone: the in-progress polygon is a registered `Solid`, so `Solids.draw`
+already renders its wrapping edge from the last placed vertex back to the first. That stale closing
+edge sits alongside the previewed one. Removing it means keeping the in-progress polygon out of the
+edge table until commit, which is [P1-08](backlog/part-1/08-discard-in-progress-solid.md)'s subject.
+
 #### The delete tool's pick and highlight
 
 `deleteControls()` runs once per frame while `Tool: Delete` is active, before `draw()`. It reads the
@@ -161,9 +193,9 @@ skips it if it has no vertices (an abandoned in-progress polygon, pre-[P1-08](ba
 and computes the **vertex mean** of what remains. This is deliberately the vertex mean and not the area
 centroid — they differ for a polygon with unevenly distributed vertices, and the vertex mean both is
 cheaper and tracks where a hand-drawn polygon's author actually clicked. The nearest mean to the cursor
-becomes the target, unless it is farther than `MAX_PICK_DISTANCE` (`10f` world units, compared as
+becomes the target, unless it is farther than `MAX_PICK_DISTANCE` (`2f` world units, compared as
 squared distance to skip a per-frame `sqrt`) — see
-[the backlog item](backlog/part-1/05-delete-tool.md#maximum-pick-distance) for why `10f`. Past that
+[the backlog item](backlog/part-1/05-delete-tool.md#maximum-pick-distance) for why `2f`. Past that
 bound, or with nothing to target at all, `deleteTarget` stays `null`.
 
 The pick, its shape, and its centroid are cached in fields and read back by `draw()` and by the click
@@ -177,7 +209,10 @@ line, a small red cross on the centroid) whenever `tool == EditorTool.DELETE` an
 **not** gated on `Menus.isSelected(this)`. That is a deliberate deviation from how every other menu
 draws: `Menus.controls()` calls `controls()` on every registered menu regardless of which one is
 selected, so `deleteControls()` — and the click it handles — runs even while the editor menu is closed.
-Gating the highlight on selection would let a click delete something with nothing shown on screen.
+Gating the highlight on selection would let a click delete something with nothing shown on screen. The
+same reasoning covers the polygon preview, so the override dispatches on the same exhaustive `switch`
+over `EditorTool` that `controls()` uses — again with no `default`, so a new tool is a compile error at
+the draw site rather than a mode that silently renders nothing.
 
 ### Status line and failing actions
 

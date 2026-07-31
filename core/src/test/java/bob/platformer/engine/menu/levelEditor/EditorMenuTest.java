@@ -7,13 +7,14 @@ import bob.platformer.engine.objects.solids.Solids;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
-import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
+import testsupport.MenuRendering;
 import testsupport.RecordingFont;
+import util.geometry.Line2;
 
 import java.util.List;
 
@@ -23,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,10 +55,8 @@ class EditorMenuTest extends AcceptanceTest {
 
     private static String status(EditorMenu editorMenu) {
         Menus.selectMenu(editorMenu);
-        Viewport drawViewport = mock(Viewport.class);
-        when(drawViewport.getWorldHeight()).thenReturn(10f);
         RecordingFont font = new RecordingFont();
-        editorMenu.draw(mock(Batch.class), drawViewport, mock(ShapeRenderer.class), font);
+        MenuRendering.draw(editorMenu, mock(ShapeRenderer.class), font);
         // the status row is the last one drawn, after every option and its pointer arrow
         return font.drawnRows.get(font.drawnRows.size() - 1);
     }
@@ -241,9 +241,9 @@ class EditorMenuTest extends AcceptanceTest {
         activateDeleteTool(editorMenu);
 
         Solid inRange = Solids.createSolid();
-        inRange.addVertex(new Vector2(9.9f, 0f));
+        inRange.addVertex(new Vector2(1.9f, 0f));
         Solid outOfRange = Solids.createSolid();
-        outOfRange.addVertex(new Vector2(10.1f, 0f));
+        outOfRange.addVertex(new Vector2(2.1f, 0f));
 
         clickAt(viewport, editorMenu, new Vector2(0f, 0f));
 
@@ -337,6 +337,132 @@ class EditorMenuTest extends AcceptanceTest {
         assertThat(particle.getContactSolid()).isNull();
     }
 
+    /**
+     * Half-width of a vertex marker's cross, mirroring EditorMenu.CROSS. Deliberately duplicated
+     * rather than exposed: the marker's size is a visual decision, so changing it should be a
+     * deliberate edit here too, not something a test silently follows.
+     */
+    private static final float CROSS = .08f;
+
+    private static void draw(EditorMenu editorMenu, ShapeRenderer shapeRenderer) {
+        MenuRendering.draw(editorMenu, shapeRenderer, new RecordingFont());
+    }
+
+    @Test
+    void previewSegmentsAreEmptyWhenNothingHasBeenPlaced() {
+        List<Line2> segments = EditorMenu.previewSegments(List.of(), new Vector2(1f, 3f));
+
+        assertThat(segments).isEmpty();
+    }
+
+    @Test
+    void previewSegmentsForOneVertexIsJustTheLineToTheCursor() {
+        // with one vertex the closing line would be the aiming line reversed, so there is only one
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 cursor = new Vector2(1f, 3f);
+
+        List<Line2> segments = EditorMenu.previewSegments(List.of(v0), cursor);
+
+        assertThat(segments).hasSize(1);
+        assertThat(segments.get(0).vector1).isSameAs(v0);
+        assertThat(segments.get(0).vector2).isSameAs(cursor);
+    }
+
+    @Test
+    void previewSegmentsForThreeVerticesAreTheAimingLineAndTheClosingLine() {
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 v1 = new Vector2(2f, 0f);
+        Vector2 v2 = new Vector2(2f, 2f);
+        Vector2 cursor = new Vector2(1f, 3f);
+
+        List<Line2> segments = EditorMenu.previewSegments(List.of(v0, v1, v2), cursor);
+
+        assertThat(segments).hasSize(2);
+        assertThat(segments.get(0).vector1).isSameAs(v2);
+        assertThat(segments.get(0).vector2).isSameAs(cursor);
+        assertThat(segments.get(1).vector1).isSameAs(cursor);
+        assertThat(segments.get(1).vector2).isSameAs(v0);
+    }
+
+    @Test
+    void noPreviewIsDrawnBeforeTheFirstVertexIsPlaced() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(1f, 3f));
+        editorMenu.controls();   // cursor moves, but nothing has been placed to rubber-band from
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+
+        verify(shapeRenderer, never()).line(any(Vector2.class), any(Vector2.class));
+        verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
+    @Test
+    void noPreviewIsDrawnOnceTheToolIsNoLongerPolygon() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(2f, 0f));
+
+        // POLYGON -> DELETE, with the cursor far from the polygon left behind, so nothing is
+        // highlighted either: any line drawn here would be a lingering polygon preview
+        editorMenu.getPointedOption().runAction();
+        when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(50f, 50f));
+        editorMenu.controls();
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+
+        verify(shapeRenderer, never()).line(any(Vector2.class), any(Vector2.class));
+        verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
+    @Test
+    void theAimingAndClosingLinesFollowTheCursorOnceTwoVerticesArePlaced() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(2f, 0f));
+
+        // move the cursor without clicking - one unproject per controls() frame
+        when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(1f, 3f));
+        editorMenu.controls();
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+
+        // the drawn vertices are copies - getShape() deep-copies - so these match by Vector2's
+        // value equality, not by identity
+        verify(shapeRenderer).line(new Vector2(2f, 0f), new Vector2(1f, 3f));   // aiming, from the last vertex
+        verify(shapeRenderer).line(new Vector2(1f, 3f), new Vector2(0f, 0f));   // closing, back to the first
+        verify(shapeRenderer, times(2)).line(any(Vector2.class), any(Vector2.class));
+    }
+
+    @Test
+    void eachCommittedVertexIsMarkedWithACross() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(2f, 0f));
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+
+        verify(shapeRenderer).line(-CROSS, 0f, CROSS, 0f);            // (0, 0), horizontal
+        verify(shapeRenderer).line(0f, -CROSS, 0f, CROSS);            // (0, 0), vertical
+        verify(shapeRenderer).line(2f - CROSS, 0f, 2f + CROSS, 0f);   // (2, 0), horizontal
+        verify(shapeRenderer).line(2f, -CROSS, 2f, CROSS);            // (2, 0), vertical
+        // and nothing else: two lines per cross, one cross per vertex, so a vertex placed twice at
+        // the same spot would still be two crosses' worth
+        verify(shapeRenderer, times(4)).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
     @Test
     void switchingAwayFromDeleteClearsTheHighlight() {
         Viewport viewport = mock(Viewport.class);
@@ -352,9 +478,7 @@ class EditorMenuTest extends AcceptanceTest {
         editorMenu.getPointedOption().runAction();
 
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
-        Viewport drawViewport = mock(Viewport.class);
-        when(drawViewport.getWorldHeight()).thenReturn(10f);
-        editorMenu.draw(mock(Batch.class), drawViewport, shapeRenderer, new RecordingFont());
+        draw(editorMenu, shapeRenderer);
 
         verify(shapeRenderer, never()).line(any(Vector2.class), any(Vector2.class));
         verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());

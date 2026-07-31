@@ -12,6 +12,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.Viewport;
+import util.geometry.Line2;
 import util.geometry.Polygon2;
 
 import java.util.List;
@@ -36,6 +37,11 @@ public class EditorMenu extends AbstractMenu {
     private Polygon2 deleteTargetShape;
     private Vector2 deleteTargetCentroid;
     private Vector2 deleteCursor;
+
+    // polygon-tool preview state, refreshed once per frame in polygonControls() and read back by
+    // draw() - same reason as the delete pick above: the preview must show the cursor the click
+    // would have used, not a second unproject taken later in the frame.
+    private Vector2 polygonCursor;
 
     public EditorMenu(Viewport viewport) {
         super(Input.Keys.F2);
@@ -73,6 +79,8 @@ public class EditorMenu extends AbstractMenu {
     }
 
     private void polygonControls() {
+
+        polygonCursor = cursorWorldPosition();
 
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             addVertexAtCursor();
@@ -155,6 +163,7 @@ public class EditorMenu extends AbstractMenu {
         currentSolid = null;
         clearDeleteTarget();
         deleteCursor = null;
+        polygonCursor = null;
     }
 
     private void addVertexAtCursor() {
@@ -164,7 +173,9 @@ public class EditorMenu extends AbstractMenu {
             currentSolid = Solids.createSolid();
         }
 
-        currentSolid.addVertex(cursorWorldPosition());
+        // a copy, not polygonCursor itself: the field is overwritten every frame, and a placed
+        // vertex must not alias live cursor state
+        currentSolid.addVertex(new Vector2(polygonCursor));
     }
 
     private Vector2 cursorWorldPosition() {
@@ -174,27 +185,83 @@ public class EditorMenu extends AbstractMenu {
         return viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
     }
 
+    /**
+     * The preview segments to draw for an in-progress polygon, in world space. Empty when nothing
+     * to preview.
+     *
+     * <p>Package-private, and pure, so the decision of *what* the preview is can be pinned by a test
+     * without a ShapeRenderer in play - see docs/backlog/part-1/06-rubber-band-preview.md.
+     */
+    static List<Line2> previewSegments(List<Vector2> placedVertices, Vector2 cursor) {
+
+        if (placedVertices.isEmpty()) {
+            return List.of();
+        }
+
+        Line2 aiming = new Line2(placedVertices.get(placedVertices.size() - 1), cursor);
+        if (placedVertices.size() == 1) {
+            // the closing line would be the aiming line reversed - one segment, drawn once
+            return List.of(aiming);
+        }
+
+        return List.of(aiming, new Line2(cursor, placedVertices.get(0)));
+    }
+
     @Override
     public void draw(Batch batch, Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
 
         super.draw(batch, viewport, shapeRenderer, font);
 
-        // drawn whenever the delete tool is active, independent of Menus.isSelected(this) -
-        // deleteControls() (and the click it handles) runs every frame regardless of whether this
-        // menu is open, so gating the highlight on selection would let a click delete something
-        // with nothing shown on screen.
-        if (tool != EditorTool.DELETE || deleteTarget == null) {
+        // drawn per active tool, independent of Menus.isSelected(this) - controls() (and the clicks
+        // it handles) runs every frame regardless of whether this menu is open, so gating rendering
+        // on selection would let a click act with nothing shown on screen.
+        //
+        // no default branch, for the same reason as the controls() dispatch above
+        switch (tool) {
+            case POLYGON -> drawPolygonPreview(shapeRenderer);
+            case DELETE -> drawDeleteHighlight(shapeRenderer);
+            case NONE -> { }
+        }
+    }
+
+    private void drawPolygonPreview(ShapeRenderer shapeRenderer) {
+
+        if (currentSolid == null || polygonCursor == null) {
+            return;
+        }
+
+        // getShape() applies the solid's position transform; getBaseVertices() does not. A solid the
+        // editor creates sits at (0, 0) so the two coincide today - draw from the transformed shape
+        // anyway rather than depending on that. Called once per frame: getShape() deep-copies.
+        List<Vector2> vertices = currentSolid.getShape().getVertices();
+
+        // set explicitly rather than relying on the default: super.draw()'s background leaves the
+        // colour at a translucent white while this menu is open, and the delete branch would leave
+        // it red if the branches were ever reordered
+        shapeRenderer.setColor(Color.WHITE);
+        previewSegments(vertices, polygonCursor)
+                .forEach(segment -> shapeRenderer.line(segment.vector1, segment.vector2));
+        vertices.forEach(vertex -> drawCross(shapeRenderer, vertex));
+    }
+
+    private void drawDeleteHighlight(ShapeRenderer shapeRenderer) {
+
+        if (deleteTarget == null) {
             return;
         }
 
         shapeRenderer.setColor(Color.RED);
         deleteTargetShape.getEdges().forEach(line -> shapeRenderer.line(line.vector1, line.vector2));
         shapeRenderer.line(deleteCursor, deleteTargetCentroid);
-        shapeRenderer.line(deleteTargetCentroid.x - CROSS, deleteTargetCentroid.y,
-                deleteTargetCentroid.x + CROSS, deleteTargetCentroid.y);
-        shapeRenderer.line(deleteTargetCentroid.x, deleteTargetCentroid.y - CROSS,
-                deleteTargetCentroid.x, deleteTargetCentroid.y + CROSS);
+        drawCross(shapeRenderer, deleteTargetCentroid);
         shapeRenderer.setColor(Color.WHITE);
+    }
+
+    private static void drawCross(ShapeRenderer shapeRenderer, Vector2 at) {
+        // ShapeType.Line cannot fill a circle, and a polyline circle costs a line per segment. A
+        // cross stays legible at any zoom for two lines.
+        shapeRenderer.line(at.x - CROSS, at.y, at.x + CROSS, at.y);
+        shapeRenderer.line(at.x, at.y - CROSS, at.x, at.y + CROSS);
     }
 
 }

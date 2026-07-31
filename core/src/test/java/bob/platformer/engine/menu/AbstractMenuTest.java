@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import testsupport.AcceptanceTest;
+import testsupport.MenuRendering;
 import testsupport.RecordingFont;
 
 import java.util.List;
@@ -51,10 +52,7 @@ class AbstractMenuTest extends AcceptanceTest {
     }
 
     private static void drawSelected(AbstractMenu menu, RecordingFont font, ShapeRenderer shapeRenderer) {
-        Viewport viewport = mock(Viewport.class);
-        when(viewport.getWorldHeight()).thenReturn(10f);
-
-        menu.draw(mock(Batch.class), viewport, shapeRenderer, font);
+        MenuRendering.draw(menu, shapeRenderer, font);
     }
 
     @Test

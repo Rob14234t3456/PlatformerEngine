@@ -22,7 +22,7 @@ under the cursor to offer the close-the-loop affordance), so this item establish
 ### In scope
 
 - Nearest-centroid picking, recomputed every frame while the tool is active.
-- A maximum pick distance of `10f` world units — see
+- A maximum pick distance of `2f` world units — see
   [Maximum pick distance](#maximum-pick-distance).
 - Red highlight rendering: target edges, cursor-to-centroid line, centroid cross.
 - Left click destroys the target via `Solids.destroySolid`.
@@ -44,7 +44,7 @@ under the cursor to offer the close-the-loop affordance), so this item establish
   keep their relative order.
 - With no solids in the level, nothing is highlighted, a click is a no-op, and the status line reads
   something like `nothing to delete`.
-- With every solid farther than `10f` from the cursor, nothing is highlighted, a click is a no-op, and
+- With every solid farther than `2f` from the cursor, nothing is highlighted, a click is a no-op, and
   the status line reads something like `nothing near the cursor - nothing deleted`.
 - A successful delete sets the status line to something like `deleted - no undo`.
 - A particle resting on the deleted solid does not throw and simply becomes airborne
@@ -56,7 +56,7 @@ under the cursor to offer the close-the-loop affordance), so this item establish
   - clicking removes it and leaves the other two;
   - the pick is by **vertex mean**, not bounding-box centre or first vertex — use a solid whose
     vertex distribution makes those differ, so the test would fail if someone "simplified" it;
-  - a solid just inside `10f` is picked and deletable; a solid just outside it is not, even when it is
+  - a solid just inside `2f` is picked and deletable; a solid just outside it is not, even when it is
     the nearest solid once the in-range one is gone;
   - clicking with an empty level does not throw.
 - `docs/menu-system.md` gains the delete tool.
@@ -120,12 +120,16 @@ so the red overdraws them — no z-fighting concern with `ShapeType.Line`.
 
 ### Maximum pick distance
 
-Bounded at `MAX_PICK_DISTANCE = 10f` world units, compared as squared distance
+Bounded at `MAX_PICK_DISTANCE = 2f` world units, compared as squared distance
 (`centroid.dst2(cursor) > MAX_PICK_DISTANCE * MAX_PICK_DISTANCE`) so no per-frame `sqrt` is needed.
 
-The viewport is `ExtendViewport(12, 8)`; half the diagonal of that minimum world size is
-`sqrt(6² + 4²) ≈ 7.21`, so `10f` covers everything visible at the minimum viewport size plus a margin,
-while still ruling out a target that is several screens away. See
+This item originally specified `10f`, derived from screen coverage: the viewport is
+`ExtendViewport(12, 8)`, half the diagonal of that minimum world size is `sqrt(6² + 4²) ≈ 7.21`, and
+`10f` covers everything visible plus a margin. That was settled the other way in practice. `10f` is
+most of the visible world, so nearly every click lands on *something* and the bound stops doing the
+job it exists for. `2f` makes the pick a proximity requirement instead: you click near the solid you
+mean, and a stray click in empty space is a no-op with a status message rather than a delete several
+units away. See
 [the proposal's Decisions section](../../ideas/curve-solids/proposal.md#a-maximum-pick-distance-for-the-delete-tool)
 for the full rationale.
 

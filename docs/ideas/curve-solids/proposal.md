@@ -79,13 +79,15 @@ and curve authoring cannot be built at all until there is a way to remove a shap
 
 The first draft left the delete tool's pick unbounded — a click anywhere in the level targets the
 nearest solid, however far away. That is now settled the other way: the pick is bounded at
-`MAX_PICK_DISTANCE = 10f` world units.
+`MAX_PICK_DISTANCE = 2f` world units.
 
-The viewport is `ExtendViewport(12, 8)`; half the diagonal of that minimum world size is
-`sqrt(6² + 4²) ≈ 7.21`, so `10f` comfortably covers everything visible at the minimum viewport size
-plus a margin, while still ruling out a target that is several screens away and only reachable by
-scrolling the camera. Compared as squared distance against the vertex-mean centroid, so no per-frame
-`sqrt` is needed.
+The bound was first set at `10f`, derived from screen coverage: the viewport is
+`ExtendViewport(12, 8)`, half the diagonal of that minimum world size is `sqrt(6² + 4²) ≈ 7.21`, and
+`10f` covers everything visible plus a margin. Using it showed that reasoning to be backwards — `10f`
+is most of the visible world, so nearly every click still lands on *something* and the bound never
+bites. `2f` makes the pick a proximity requirement instead: you click near what you mean to delete,
+and a click in empty space is a no-op with a status message. Compared as squared distance against the
+vertex-mean centroid, so no per-frame `sqrt` is needed.
 
 What this costs: a solid placed more than 10 units from wherever the cursor currently is cannot be
 deleted until the camera (or the solid) is closer. That is the intended trade — see
@@ -372,7 +374,7 @@ polygon since it tracks where the author actually clicked.
 The pick recomputes every frame while the tool is active, so the highlight tracks the cursor
 continuously rather than only resolving on click.
 
-The pick is bounded at a **maximum pick distance** of `10f` world units, beyond which nothing is
+The pick is bounded at a **maximum pick distance** of `2f` world units, beyond which nothing is
 targeted — see
 [the Decisions entry](#a-maximum-pick-distance-for-the-delete-tool) for the rationale. Without a bound,
 a click anywhere in the level would delete *something* — the nearest solid might be off-screen. The
