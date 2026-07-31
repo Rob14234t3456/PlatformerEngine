@@ -191,8 +191,20 @@ is why `Player.controls()` writes velocity through `addVelocity`/`setVelocity`.
 product of the edge's direction and the trajectory's direction. Only a **positive** determinant is
 accepted as a real collision - this is how the algorithm tells "entering a solid from outside" apart
 from "exiting a solid" or grazing it from behind. It only works correctly if **all solid polygons are
-wound clockwise**; this is a documented convention (see the comment in `PhysicsSystem.step`), not
-something enforced by `Polygon2` or the level editor.
+wound clockwise**; this is a documented convention (see the comment in `PhysicsSystem.step`).
+
+Winding is enforced at **authoring time**. `Polygon2.signedArea()` is the shoelace area — in the
+engine's y-**up** world space a clockwise polygon has a **negative** area — and `isClockwise()` and
+`reverse()` are built on it. While the polygon tool has three or more vertices buffered, `EditorMenu`
+reports the winding on the status line (`CW - ok` / `CCW - will be reversed`), and on commit a
+counter-clockwise polygon is reversed via `Solid.reverseWinding()` before it reaches the physics
+model. Committed edges also draw a midpoint arrowhead in `Solids.draw`, so the winding is visible in
+the debug view rather than merely stated.
+
+Two things this does *not* cover. Self-intersecting polygons have an ambiguous winding — the signed
+area is the difference of the lobes — and are left to the curve validator. And solids loaded from
+level files are not checked or corrected: nothing in `LevelLoader` or `LevelSaver` validates winding,
+so a counter-clockwise polygon saved before this was enforced stays counter-clockwise.
 
 ### Nearest hit wins
 

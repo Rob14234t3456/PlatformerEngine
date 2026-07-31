@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
+import util.geometry.Line2;
 
 import java.util.List;
 
@@ -152,6 +153,52 @@ class SolidsTest extends AcceptanceTest {
 
         verify(shapeRenderer).line(1f, 2f, 3f, 4f);
         verify(shapeRenderer).line(2f, 3f, 5f, 8f);
+    }
+
+    @Test
+    void arrowheadStrokesStartAtTheMidpointAndTrailBackAlongTheEdge() {
+        // a rightward edge from (0,0) to (2,0): midpoint (1,0), both strokes pointing back towards -x
+        List<Line2> strokes = Solids.arrowhead(0f, 0f, 2f, 0f);
+
+        assertThat(strokes).hasSize(2);
+        strokes.forEach(stroke -> {
+            assertThat(stroke.vector1.x).isCloseTo(1f, within(0.0001f));
+            assertThat(stroke.vector1.y).isCloseTo(0f, within(0.0001f));
+            // trailing, not leading - an arrow that overshot its own midpoint would point the wrong way
+            assertThat(stroke.vector2.x).isLessThan(1f);
+        });
+
+        // splayed either side of the edge, so the two strokes read as an arrowhead rather than one line
+        assertThat(strokes.get(0).vector2.y).isCloseTo(-strokes.get(1).vector2.y, within(0.0001f));
+        assertThat(strokes.get(0).vector2.y).isNotCloseTo(0f, within(0.0001f));
+    }
+
+    @Test
+    void arrowheadPointsTheOppositeWayWhenTheEdgeIsReversed() {
+        // the whole point of the affordance: winding is visible, so reversing an edge must visibly
+        // flip its arrow rather than drawing the same marks
+        List<Line2> forwards = Solids.arrowhead(0f, 0f, 2f, 0f);
+        List<Line2> backwards = Solids.arrowhead(2f, 0f, 0f, 0f);
+
+        assertThat(forwards.get(0).vector2.x).isLessThan(1f);
+        assertThat(backwards.get(0).vector2.x).isGreaterThan(1f);
+    }
+
+    @Test
+    void arrowheadIsEmptyForAZeroLengthEdgeWhichHasNoDirection() {
+        assertThat(Solids.arrowhead(3f, 4f, 3f, 4f)).isEmpty();
+    }
+
+    @Test
+    void drawAddsAnArrowheadAtEveryEdgeMidpoint() {
+        PhysicsWorld.getInstance().edges().addEdge(0f, 0f, 2f, 0f, 0f, 0);
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+
+        Solids.draw(shapeRenderer);
+
+        List<Line2> expected = Solids.arrowhead(0f, 0f, 2f, 0f);
+        verify(shapeRenderer).line(expected.get(0).vector1, expected.get(0).vector2);
+        verify(shapeRenderer).line(expected.get(1).vector1, expected.get(1).vector2);
     }
 
     @Test

@@ -40,6 +40,36 @@ class SolidTest extends AcceptanceTest {
     }
 
     @Test
+    void reverseWindingReversesTheBaseVertexOrder() {
+        Solid solid = new Solid();
+        Vector2 a = new Vector2(0f, 0f);
+        Vector2 b = new Vector2(1f, 0f);
+        Vector2 c = new Vector2(1f, 1f);
+        solid.addVertex(a);
+        solid.addVertex(b);
+        solid.addVertex(c);
+
+        solid.reverseWinding();
+
+        assertThat(solid.getBaseVertices()).containsExactly(c, b, a);
+    }
+
+    @Test
+    void reverseWindingMarksTheShapeDirtySoTheEdgeRowsAreRebuilt() {
+        // without this, syncSolids takes the position-only path - which compares position alone - and
+        // an unmoved reversed solid keeps its old, wrongly ordered rows
+        Solid solid = new Solid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
+        solid.clearShapeDirty();
+
+        solid.reverseWinding();
+
+        assertThat(solid.isShapeDirty()).isTrue();
+    }
+
+    @Test
     void logicAddsVelocityToPositionEachCall() {
         Solid solid = new Solid();
         solid.getVelocity().set(1.5f, -2f);

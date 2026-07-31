@@ -226,9 +226,11 @@ class EditorMenuTest extends AcceptanceTest {
         EditorMenu editorMenu = new EditorMenu(viewport);
         editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
 
+        // clockwise, so P1-07's auto-reverse leaves the order alone and this stays a test about
+        // buffering order rather than about winding
         Vector2 v0 = new Vector2(0f, 0f);
-        Vector2 v1 = new Vector2(4f, 0f);
-        Vector2 v2 = new Vector2(4f, 4f);
+        Vector2 v1 = new Vector2(4f, 4f);
+        Vector2 v2 = new Vector2(4f, 0f);
         clickAt(viewport, editorMenu, v0);
         clickAt(viewport, editorMenu, v1);
         clickAt(viewport, editorMenu, v2);
@@ -261,17 +263,19 @@ class EditorMenuTest extends AcceptanceTest {
         EditorMenu editorMenu = new EditorMenu(viewport);
         editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
 
+        // both wound clockwise, so P1-07's auto-reverse leaves the orders alone - this test is about
+        // creation order, not winding
         Vector2 firstV0 = new Vector2(0f, 0f);
-        Vector2 firstV1 = new Vector2(1f, 0f);
-        Vector2 firstV2 = new Vector2(1f, 1f);
+        Vector2 firstV1 = new Vector2(1f, 1f);
+        Vector2 firstV2 = new Vector2(1f, 0f);
         clickAt(viewport, editorMenu, firstV0);
         clickAt(viewport, editorMenu, firstV1);
         clickAt(viewport, editorMenu, firstV2);
         clickAt(viewport, editorMenu, firstV0);
 
         Vector2 secondV0 = new Vector2(8f, 8f);
-        Vector2 secondV1 = new Vector2(9f, 8f);
-        Vector2 secondV2 = new Vector2(9f, 9f);
+        Vector2 secondV1 = new Vector2(9f, 9f);
+        Vector2 secondV2 = new Vector2(9f, 8f);
         clickAt(viewport, editorMenu, secondV0);
         clickAt(viewport, editorMenu, secondV1);
         clickAt(viewport, editorMenu, secondV2);
@@ -307,6 +311,110 @@ class EditorMenuTest extends AcceptanceTest {
         List<Solid> solids = Solids.getInstance().getSolids();
         assertThat(solids).hasSize(1);
         assertThat(solids.get(0).getBaseVertices()).hasSize(4);
+    }
+
+    @Test
+    void theStatusLineReadsClockwiseOnceThreeVerticesAreWoundThatWay() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(0f, 4f));
+        clickAt(viewport, editorMenu, new Vector2(4f, 4f));
+
+        assertThat(status(editorMenu)).isEqualTo("CW - ok");
+    }
+
+    @Test
+    void theStatusLineWarnsThatACounterClockwisePolygonWillBeReversed() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(4f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(4f, 4f));
+
+        assertThat(status(editorMenu)).isEqualTo("CCW - will be reversed");
+    }
+
+    @Test
+    void belowThreeVerticesTheStatusLineSaysNothingAboutWinding() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(4f, 0f));
+
+        // two vertices have no winding - the signed area is 0 either way round
+        assertThat(status(editorMenu)).doesNotContain("CW", "CCW");
+    }
+
+    @Test
+    void committingACounterClockwiseSquareStillProducesASolidAParticleLandsOn() {
+        // the test that actually pins the bug. Asserting the vertex order alone would pass on an
+        // implementation that reversed the wrong thing - only driving the sweep proves the committed
+        // solid is collidable from outside, which a counter-clockwise one silently is not.
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        // counter-clockwise in y-up: bottom-left, bottom-right, top-right, top-left
+        Vector2 v0 = new Vector2(-5f, -3f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, new Vector2(5f, -3f));
+        clickAt(viewport, editorMenu, new Vector2(5f, -0.5f));
+        clickAt(viewport, editorMenu, new Vector2(-5f, -0.5f));
+        clickAt(viewport, editorMenu, v0);   // closes the loop - commit
+
+        List<Solid> solids = Solids.getInstance().getSolids();
+        assertThat(solids).hasSize(1);
+        syncSolids();
+
+        // starts exactly on the top edge: the intersection tolerance will not register a particle
+        // merely approaching it this frame (see ParticleTest.stepLandsOnAFlatSolid...)
+        Particle particle = new Particle();
+        particle.setPosition(0f, -0.5f);
+        particle.setVelocity(0f, -1f);
+
+        step();
+
+        assertThat(particle.getContactSolid()).isSameAs(solids.get(0));
+    }
+
+    @Test
+    void aClockwisePolygonIsCommittedUnreversed() {
+        // idempotence - reversing a correct polygon is exactly as broken as not reversing an
+        // incorrect one
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 v0 = new Vector2(-5f, -3f);
+        Vector2 v1 = new Vector2(-5f, -0.5f);
+        Vector2 v2 = new Vector2(5f, -0.5f);
+        Vector2 v3 = new Vector2(5f, -3f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v2);
+        clickAt(viewport, editorMenu, v3);
+        clickAt(viewport, editorMenu, v0);
+
+        List<Solid> solids = Solids.getInstance().getSolids();
+        assertThat(solids).hasSize(1);
+        assertThat(solids.get(0).getBaseVertices()).containsExactly(v0, v1, v2, v3);
+
+        // and it still collides, so the "unreversed" assertion above is asserting the right order
+        syncSolids();
+        Particle particle = new Particle();
+        particle.setPosition(0f, -0.5f);
+        particle.setVelocity(0f, -1f);
+
+        step();
+
+        assertThat(particle.getContactSolid()).isSameAs(solids.get(0));
     }
 
     @Test

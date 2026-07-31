@@ -48,6 +48,12 @@ public class EditorMenu extends AbstractMenu {
     // against the opaque white aiming/closing lines and the crosses. Matches the mockup's C.pending.
     private static final Color PENDING_EDGE_COLOUR = new Color(1f, 1f, 1f, .55f);
 
+    // ASCII deliberately: assets/arial.fnt has no glyph for the tick that
+    // docs/backlog/part-1/07-winding-indicator.md's wording used, and a missing glyph renders as a
+    // box. The rest of this menu's status messages are lowercase ASCII too.
+    private static final String WINDING_CLOCKWISE = "CW - ok";
+    private static final String WINDING_COUNTER_CLOCKWISE = "CCW - will be reversed";
+
     private EditorTool tool = EditorTool.NONE;
     private final Viewport viewport;
 
@@ -126,6 +132,30 @@ public class EditorMenu extends AbstractMenu {
             }
             discardInProgress();
         }
+
+        // last, so it reports the buffer as the clicks above left it. On the frame that commits or
+        // discards, the buffer is empty by now and this says nothing - which is what leaves those
+        // messages standing rather than overwriting them the instant they are set.
+        updateWindingStatus();
+    }
+
+    /**
+     * Reports the in-progress polygon's winding on the status line.
+     *
+     * <p>The sweep only accepts a hit from the clockwise side, so a counter-clockwise solid is
+     * silently non-collidable from outside and looks identical in debug draw to a correct one. The
+     * commit reverses it; this is what stops that reversal being a surprise.
+     */
+    private void updateWindingStatus() {
+
+        // below three vertices the signed area is 0 and there is no winding to report
+        if (pendingVertices.size() < 3) {
+            return;
+        }
+
+        setStatus(Polygon2.signedArea(pendingVertices) < 0f
+                ? WINDING_CLOCKWISE
+                : WINDING_COUNTER_CLOCKWISE);
     }
 
     /**
@@ -154,6 +184,12 @@ public class EditorMenu extends AbstractMenu {
         // the buffer's own Vector2s are handed over rather than copied again: they are already
         // private to this menu and clearing the list does not disturb them
         pendingVertices.forEach(solid::addVertex);
+        // auto-reverse rather than reject: for a simple closed loop there is exactly one thing the
+        // author can have meant, and refusing would make them redraw the whole shape backwards for a
+        // defect they cannot currently see. updateWindingStatus() has already told them it was coming.
+        if (Polygon2.signedArea(solid.getBaseVertices()) > 0f) {
+            solid.reverseWinding();
+        }
         // read the size before clearing, not after
         setStatus("placed solid with " + pendingVertices.size() + " vertices");
         pendingVertices.clear();

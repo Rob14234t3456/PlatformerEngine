@@ -3,6 +3,21 @@
 **Stage:** 0 · **Fixes:** LE4 · **Depends on:** [04](04-editor-tool-modes.md) ·
 **Blocks:** [part-2/04](../part-2/04-curve-validator.md)
 
+**Implementation notes — two deviations from the DoD below.**
+
+1. *The status line reads `CW - ok` / `CCW - will be reversed`, not `CW ✓`.* `assets/arial.fnt` has
+   no glyph for U+2713 (it has the em-dash but not the tick), so the DoD's wording would have
+   rendered as a missing-glyph box. ASCII also matches this menu's other status messages.
+2. *`Solid.reverseWinding()` is called on the committed solid, not on the pending buffer.* [08](08-discard-in-progress-solid.md)
+   landed first, as this item recommended, so the reverse hooks into `commitPolygon()` after
+   `pendingVertices.forEach(solid::addVertex)` — no per-vertex reversal was needed. The
+   `signedArea` shoelace is additionally exposed as a static taking a `List<Vector2>`, so the live
+   readout can ask about the in-progress buffer without building a throwaway `Polygon2` per frame.
+
+The arrowheads live in `Solids.draw`, which iterates `EdgeTable` rows — those *are* the committed
+edges, already in world space. That means they render in the normal debug view, not only while the
+editor is open; deliberate, since it is the same view the author is looking at.
+
 ## Context
 
 [`PhysicsSystem.step`](../../../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java)

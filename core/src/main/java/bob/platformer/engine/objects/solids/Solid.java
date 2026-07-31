@@ -67,6 +67,20 @@ public class Solid {
     }
 
     /**
+     * Reverses the base shape's vertex order and marks it dirty. Used by the level editor to enforce
+     * the clockwise winding the collision sweep requires - see docs/physics-and-collision.md.
+     *
+     * <p>This has to live on {@code Solid} rather than being done through {@link #getBaseVertices()}
+     * for the reason that method's javadoc gives. Setting {@code shapeDirty} is load-bearing:
+     * without it {@code PhysicsWorld.syncSolids} takes the position-only path, which compares the
+     * solid's position alone, so an unmoved reversed solid would keep its old, wrongly ordered rows.
+     */
+    public void reverseWinding() {
+        baseShape.reverse();
+        shapeDirty = true;
+    }
+
+    /**
      * This solid's untransformed vertices, as an unmodifiable view.
      *
      * <p>Deliberately not a handle on the underlying {@code Polygon2}. This solid's flattened rows in

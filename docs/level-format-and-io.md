@@ -37,7 +37,10 @@ One **line per solid polygon**. Each line is a comma-separated list of vertices;
 This describes two polygons: a triangle and a rectangle. Vertex order defines the polygon's edges
 (`vertex[i] -> vertex[(i+1) % count]`) and — per the collision algorithm's requirements — **must be
 clockwise** for collision to behave correctly (see [physics-and-collision.md](physics-and-collision.md)).
-Nothing in `LevelLoader`, `LevelSaver`, or `EditorMenu` validates or enforces winding order.
+`EditorMenu` enforces this at authoring time: it reports the winding on the status line while a
+polygon is being drawn and reverses a counter-clockwise one on commit. Nothing in `LevelLoader` or
+`LevelSaver` validates it, though, so **counter-clockwise solids already in existing level files are
+not corrected on load** — they remain non-collidable from the outside until redrawn.
 
 Coordinates are stored as **world-space, post-transform** vertices (`Solid.getShape()`, not
 `Solid.getBaseShape()`) — i.e. for a moving solid, whatever position it happens to be at when "Save Level"
