@@ -15,6 +15,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import util.geometry.Line2;
 import util.geometry.Polygon2;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class EditorMenu extends AbstractMenu {
@@ -26,9 +27,34 @@ public class EditorMenu extends AbstractMenu {
     private static final float MAX_PICK_DISTANCE_SQUARED = MAX_PICK_DISTANCE * MAX_PICK_DISTANCE;
     private static final float CROSS = .08f;
 
+    // how near the first vertex the cursor must be for a click to close the loop rather than place
+    // another vertex. .2f is the mockup's CLOSE_RADIUS * 1.6 (25.6px of a 1600px canvas) scaled to
+    // the ExtendViewport(12, 8) this game runs at - see docs/ideas/curve-solids/editor-mockup.html.
+    private static final float CLOSE_RADIUS = .2f;
+    private static final float CLOSE_RADIUS_SQUARED = CLOSE_RADIUS * CLOSE_RADIUS;
+
+    // the ring is drawn deliberately smaller than the radius that actually closes, so the affordance
+    // never promises a click that would miss. The mockup's ring-to-hitbox ratio, kept.
+    private static final float CLOSE_RING_RADIUS = CLOSE_RADIUS / 1.6f;
+    // passed explicitly rather than letting ShapeRenderer derive a count from the radius, so the
+    // drawn shape does not silently change if CLOSE_RING_RADIUS is tuned
+    private static final int CLOSE_RING_SEGMENTS = 16;
+
+    // green is the close-the-loop affordance in the shared visual language - see
+    // docs/ideas/curve-solids/proposal.md#visual-language. The exact hue is the mockup's.
+    private static final Color CLOSE_COLOUR = new Color(0x5fe38aff);
+
+    // "committed, not yet closed" in the mockup's legend - translucent so it reads as provisional
+    // against the opaque white aiming/closing lines and the crosses. Matches the mockup's C.pending.
+    private static final Color PENDING_EDGE_COLOUR = new Color(1f, 1f, 1f, .55f);
+
     private EditorTool tool = EditorTool.NONE;
-    private Solid currentSolid;
     private final Viewport viewport;
+
+    // the in-progress polygon. Nothing is registered with Solids until it is committed, so an
+    // abandoned polygon leaves no trace - which is the whole point of P1-08. Vertices are copies of
+    // the cursor, never the cursor itself: see the comment in polygonControls().
+    private final List<Vector2> pendingVertices = new ArrayList<>();
 
     // delete-tool pick state, recomputed once per frame in deleteControls() and read back by
     // draw() and by the click handler - never recomputed in draw(), or the highlight and the
@@ -83,13 +109,54 @@ public class EditorMenu extends AbstractMenu {
         polygonCursor = cursorWorldPosition();
 
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
-            addVertexAtCursor();
+            if (canCloseAt(polygonCursor)) {
+                commitPolygon();
+            } else {
+                // a copy, not polygonCursor itself: unproject mutates and returns its argument, and
+                // the tests mock it to return one shared instance - storing the reference would give
+                // N aliases of the same moving point rather than N distinct vertices
+                pendingVertices.add(new Vector2(polygonCursor));
+            }
         }
         if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
-            // discard the in-progress (possibly still empty) solid rather than
-            // registering another empty placeholder solid
+            // a genuine discard: nothing was ever registered with Solids, so there is no degenerate
+            // left behind. Commit is the close-the-loop click, not this.
+            if (!pendingVertices.isEmpty()) {
+                setStatus("discarded - nothing was registered");
+            }
             discardInProgress();
         }
+    }
+
+    /**
+     * Whether a click here would close the loop rather than place a vertex.
+     *
+     * <p>Needs two vertices, not one: with a single vertex the "first" vertex is also the last, so
+     * every re-click on it would close instead of placing the second.
+     */
+    private boolean canCloseAt(Vector2 cursor) {
+
+        return pendingVertices.size() >= 2
+                && pendingVertices.get(0).dst2(cursor) < CLOSE_RADIUS_SQUARED;
+    }
+
+    private void commitPolygon() {
+
+        if (pendingVertices.size() < 3) {
+            setStatus("need at least 3 vertices - discarded");
+            pendingVertices.clear();
+            return;
+        }
+
+        // createSolid() registers with Solids, which marks the physics topology dirty - now once per
+        // polygon instead of once per vertex
+        Solid solid = Solids.createSolid();
+        // the buffer's own Vector2s are handed over rather than copied again: they are already
+        // private to this menu and clearing the list does not disturb them
+        pendingVertices.forEach(solid::addVertex);
+        // read the size before clearing, not after
+        setStatus("placed solid with " + pendingVertices.size() + " vertices");
+        pendingVertices.clear();
     }
 
     private void deleteControls() {
@@ -160,22 +227,10 @@ public class EditorMenu extends AbstractMenu {
 
     private void discardInProgress() {
 
-        currentSolid = null;
+        pendingVertices.clear();
         clearDeleteTarget();
         deleteCursor = null;
         polygonCursor = null;
-    }
-
-    private void addVertexAtCursor() {
-        // only register a solid with Solids once it is actually going to have a vertex,
-        // so an abandoned/never-started polygon never ends up as an empty solid
-        if (currentSolid == null) {
-            currentSolid = Solids.createSolid();
-        }
-
-        // a copy, not polygonCursor itself: the field is overwritten every frame, and a placed
-        // vertex must not alias live cursor state
-        currentSolid.addVertex(new Vector2(polygonCursor));
     }
 
     private Vector2 cursorWorldPosition() {
@@ -207,6 +262,27 @@ public class EditorMenu extends AbstractMenu {
         return List.of(aiming, new Line2(cursor, placedVertices.get(0)));
     }
 
+    /**
+     * The edges already implied by consecutive buffered vertices, in placement order. Deliberately
+     * not closed back to the first vertex - that edge does not exist until commit, and it is what
+     * {@link #previewSegments} draws in a different colour while the cursor is near it.
+     *
+     * <p>Needed because nothing is registered with {@code Solids} until commit (docs/backlog/part-1
+     * /08-discard-in-progress-solid.md), so there is no {@code EdgeTable} row for {@code Solids.draw}
+     * to render these from in the meantime - without this, a polygon with 3+ vertices would be
+     * invisible except for its vertex crosses while it is still being drawn.
+     *
+     * <p>Package-private and pure for the same testability reason as {@link #previewSegments}.
+     */
+    static List<Line2> bufferedEdges(List<Vector2> placedVertices) {
+
+        List<Line2> edges = new ArrayList<>();
+        for (int i = 0; i + 1 < placedVertices.size(); i++) {
+            edges.add(new Line2(placedVertices.get(i), placedVertices.get(i + 1)));
+        }
+        return edges;
+    }
+
     @Override
     public void draw(Batch batch, Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
 
@@ -226,22 +302,30 @@ public class EditorMenu extends AbstractMenu {
 
     private void drawPolygonPreview(ShapeRenderer shapeRenderer) {
 
-        if (currentSolid == null || polygonCursor == null) {
+        if (pendingVertices.isEmpty() || polygonCursor == null) {
             return;
         }
 
-        // getShape() applies the solid's position transform; getBaseVertices() does not. A solid the
-        // editor creates sits at (0, 0) so the two coincide today - draw from the transformed shape
-        // anyway rather than depending on that. Called once per frame: getShape() deep-copies.
-        List<Vector2> vertices = currentSolid.getShape().getVertices();
+        shapeRenderer.setColor(PENDING_EDGE_COLOUR);
+        bufferedEdges(pendingVertices)
+                .forEach(segment -> shapeRenderer.line(segment.vector1, segment.vector2));
 
         // set explicitly rather than relying on the default: super.draw()'s background leaves the
         // colour at a translucent white while this menu is open, and the delete branch would leave
         // it red if the branches were ever reordered
         shapeRenderer.setColor(Color.WHITE);
-        previewSegments(vertices, polygonCursor)
+        previewSegments(pendingVertices, polygonCursor)
                 .forEach(segment -> shapeRenderer.line(segment.vector1, segment.vector2));
-        vertices.forEach(vertex -> drawCross(shapeRenderer, vertex));
+        pendingVertices.forEach(vertex -> drawCross(shapeRenderer, vertex));
+
+        // gated on exactly the predicate the click uses, so the affordance can never promise a close
+        // that a click in the same place would not deliver
+        if (canCloseAt(polygonCursor)) {
+            Vector2 first = pendingVertices.get(0);
+            shapeRenderer.setColor(CLOSE_COLOUR);
+            shapeRenderer.circle(first.x, first.y, CLOSE_RING_RADIUS, CLOSE_RING_SEGMENTS);
+            shapeRenderer.setColor(Color.WHITE);
+        }
     }
 
     private void drawDeleteHighlight(ShapeRenderer shapeRenderer) {

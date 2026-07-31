@@ -2,6 +2,17 @@
 
 **Stage:** 0 · **Fixes:** LE3 · **Depends on:** [04](04-editor-tool-modes.md)
 
+**Implementation note — the commit gesture deviates from the DoD below.** The commit key ended up being
+"click the first buffered vertex, within `CLOSE_RADIUS` (`.2f` world units), with ≥2 vertices already
+buffered" rather than right-click/`ENTER`. Reasons: `AbstractMenu.CONTROL_SELECT` is already `ENTER`
+and cycles the tool via `super.controls()`, which runs before `EditorMenu`'s own handler, so an `ENTER`
+commit would be silently shadowed whenever the F2 menu is open; and `Menus.controls()` already consumes
+`ESCAPE` to close the menu before any menu's own `controls()` runs, with no deselect hook to hang a
+discard on. Close-the-loop avoids both key collisions and matches
+[the pen tool's](../part-2/05-pen-tool.md) commit gesture from the
+[mockup](../../ideas/curve-solids/editor-mockup.html), so the polygon and pen tools end up sharing one
+authoring gesture rather than diverging. Right-click still discards, unchanged from the DoD.
+
 ## Context
 
 ```java

@@ -22,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -87,7 +89,8 @@ class EditorMenuTest extends AcceptanceTest {
         assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: Polygon");
         editorMenu.controls();
 
-        assertThat(Solids.getInstance().getSolids()).hasSize(1);
+        // one click only buffers a vertex - nothing is registered with Solids until the loop closes
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
     }
 
     @Test
@@ -136,18 +139,23 @@ class EditorMenuTest extends AcceptanceTest {
         editorMenu.getPointedOption().runAction();
         editorMenu.getPointedOption().runAction();
 
-        Vector2 afterSwitchPosition = new Vector2(9f, 9f);
-        when(viewport.unproject(any(Vector2.class))).thenReturn(afterSwitchPosition);
-        editorMenu.controls();
+        Vector2 v0 = new Vector2(9f, 9f);
+        Vector2 v1 = new Vector2(9f, 1f);
+        Vector2 v2 = new Vector2(5f, 5f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v2);
+        // close on the first of the *new* polygon - if the abandoned pair survived the switch, this
+        // would either close on the wrong vertex or land as a fourth buffered vertex
+        clickAt(viewport, editorMenu, v0);
 
         List<Solid> solids = Solids.getInstance().getSolids();
-        assertThat(solids).hasSize(2);
-        assertThat(solids.get(0).getBaseVertices()).containsExactly(placedPosition, placedPosition);
-        assertThat(solids.get(1).getBaseVertices()).containsExactly(afterSwitchPosition);
+        assertThat(solids).hasSize(1);
+        assertThat(solids.get(0).getBaseVertices()).containsExactly(v0, v1, v2);
     }
 
     @Test
-    void leftClickWithThePolygonToolAddsAVertexAtTheUnprojectedWorldPosition() {
+    void leftClickWithThePolygonToolBuffersAVertexAtTheUnprojectedWorldPosition() {
         Viewport viewport = mock(Viewport.class);
         EditorMenu editorMenu = new EditorMenu(viewport);
         editorMenu.getPointedOption().runAction();
@@ -160,39 +168,206 @@ class EditorMenuTest extends AcceptanceTest {
 
         editorMenu.controls();
 
-        List<Solid> solids = Solids.getInstance().getSolids();
-        assertThat(solids).hasSize(1);
-        assertThat(solids.get(solids.size() - 1).getBaseVertices()).containsExactly(worldPosition);
+        // nothing is registered with Solids from a single click any more...
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+
+        // ...the vertex is only visible as a buffered preview cross at the unprojected position
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+        verify(shapeRenderer).line(3f - CROSS, 4f, 3f + CROSS, 4f);
+        verify(shapeRenderer).line(3f, 4f - CROSS, 3f, 4f + CROSS);
     }
 
     @Test
-    void rightClickDiscardsTheCurrentSolidSoTheNextVertexStartsANewOne() {
+    void rightClickDiscardsTheBufferSoNothingIsEverRegistered() {
         Viewport viewport = mock(Viewport.class);
         EditorMenu editorMenu = new EditorMenu(viewport);
         editorMenu.getPointedOption().runAction();
 
-        when(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)).thenReturn(true);
-        Vector2 firstPosition = new Vector2(1f, 1f);
-        when(viewport.unproject(any(Vector2.class))).thenReturn(firstPosition);
-        editorMenu.controls();
+        clickAt(viewport, editorMenu, new Vector2(1f, 1f));
+        // no solid was ever registered - there is nothing to discard but a buffered vertex
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
 
-        Solid firstSolid = Solids.getInstance().getSolids().get(0);
-
-        when(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)).thenReturn(false);
         when(Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)).thenReturn(true);
         editorMenu.controls();
-
         when(Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)).thenReturn(false);
-        when(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)).thenReturn(true);
-        Vector2 secondPosition = new Vector2(9f, 9f);
-        when(viewport.unproject(any(Vector2.class))).thenReturn(secondPosition);
-        editorMenu.controls();
+
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+
+        // a fresh polygon after the discard, committed by closing the loop, must not carry anything
+        // left over from the discarded one
+        Vector2 v0 = new Vector2(9f, 9f);
+        Vector2 v1 = new Vector2(9f, 1f);
+        Vector2 v2 = new Vector2(5f, 5f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v2);
+        clickAt(viewport, editorMenu, v0);
+
+        List<Solid> solids = Solids.getInstance().getSolids();
+        assertThat(solids).hasSize(1);
+        assertThat(solids.get(0).getBaseVertices()).containsExactly(v0, v1, v2);
+    }
+
+    @Test
+    void clickingOnceRegistersNothingWithSolids() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        clickAt(viewport, editorMenu, new Vector2(3f, 4f));
+
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+    }
+
+    @Test
+    void clickingTheFirstVertexCommitsExactlyOneSolidWithTheVerticesInOrder() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 v1 = new Vector2(4f, 0f);
+        Vector2 v2 = new Vector2(4f, 4f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v2);
+        clickAt(viewport, editorMenu, v0);   // within CLOSE_RADIUS of v0 - closes the loop
+
+        List<Solid> solids = Solids.getInstance().getSolids();
+        assertThat(solids).hasSize(1);
+        assertThat(solids.get(0).getBaseVertices()).containsExactly(v0, v1, v2);
+    }
+
+    @Test
+    void closingWithTwoVerticesCreatesNothingAndSaysWhy() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 v1 = new Vector2(4f, 0f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v0);   // only 2 vertices buffered - a "close" click rejects
+
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+        assertThat(status(editorMenu)).isEqualTo("need at least 3 vertices - discarded");
+    }
+
+    @Test
+    void twoPolygonsCommittedInSequenceProduceTwoSolidsInCreationOrder() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 firstV0 = new Vector2(0f, 0f);
+        Vector2 firstV1 = new Vector2(1f, 0f);
+        Vector2 firstV2 = new Vector2(1f, 1f);
+        clickAt(viewport, editorMenu, firstV0);
+        clickAt(viewport, editorMenu, firstV1);
+        clickAt(viewport, editorMenu, firstV2);
+        clickAt(viewport, editorMenu, firstV0);
+
+        Vector2 secondV0 = new Vector2(8f, 8f);
+        Vector2 secondV1 = new Vector2(9f, 8f);
+        Vector2 secondV2 = new Vector2(9f, 9f);
+        clickAt(viewport, editorMenu, secondV0);
+        clickAt(viewport, editorMenu, secondV1);
+        clickAt(viewport, editorMenu, secondV2);
+        clickAt(viewport, editorMenu, secondV0);
 
         List<Solid> solids = Solids.getInstance().getSolids();
         assertThat(solids).hasSize(2);
-        Solid secondSolid = solids.get(1);
-        assertThat(secondSolid).isNotSameAs(firstSolid);
-        assertThat(secondSolid.getBaseVertices()).containsExactly(secondPosition);
+        assertThat(solids.get(0).getBaseVertices()).containsExactly(firstV0, firstV1, firstV2);
+        assertThat(solids.get(1).getBaseVertices()).containsExactly(secondV0, secondV1, secondV2);
+    }
+
+    @Test
+    void aClickJustInsideTheCloseRadiusClosesAndOneJustOutsidePlacesAVertex() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 v1 = new Vector2(4f, 0f);
+        Vector2 v2 = new Vector2(4f, 4f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v2);
+
+        // just outside the .2f close radius - buffers a fourth vertex rather than closing
+        clickAt(viewport, editorMenu, new Vector2(0.21f, 0f));
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+
+        // just inside - closes the loop, ignoring the near-miss vertex placed above... which means
+        // this closes a 4-vertex loop, not the intended 3-vertex one, so assert on vertex count only
+        clickAt(viewport, editorMenu, new Vector2(0.19f, 0f));
+
+        List<Solid> solids = Solids.getInstance().getSolids();
+        assertThat(solids).hasSize(1);
+        assertThat(solids.get(0).getBaseVertices()).hasSize(4);
+    }
+
+    @Test
+    void theSecondClickCannotCloseTheLoop() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 v0 = new Vector2(0f, 0f);
+        clickAt(viewport, editorMenu, v0);
+        // clicking the same spot again is the second vertex, not a close - a lone vertex has no
+        // distinct "first" to close against
+        clickAt(viewport, editorMenu, v0);
+
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+        // two buffered vertices at the same point still draw two crosses (four lines) and no ring
+        verify(shapeRenderer, times(4)).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
+    @Test
+    void theCloseRingIsDrawnOnlyWhenAClickWouldClose() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        clickAt(viewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(viewport, editorMenu, new Vector2(4f, 0f));
+
+        // cursor far from the first vertex - no close affordance yet
+        when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(4f, 4f));
+        editorMenu.controls();
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+        verify(shapeRenderer, never()).circle(anyFloat(), anyFloat(), anyFloat(), anyInt());
+
+        // cursor back over the first vertex - the ring appears
+        when(viewport.unproject(any(Vector2.class))).thenReturn(new Vector2(0f, 0f));
+        editorMenu.controls();
+
+        ShapeRenderer secondShapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, secondShapeRenderer);
+        verify(secondShapeRenderer).circle(eq(0f), eq(0f), anyFloat(), anyInt());
+    }
+
+    @Test
+    void rightClickWithAnEmptyBufferIsHarmless() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        when(Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)).thenReturn(true);
+
+        assertThatCode(editorMenu::controls).doesNotThrowAnyException();
+
+        // an empty buffer means there was nothing to report discarding either - the status line is
+        // untouched, which AbstractMenu draws as no row at all rather than a blank one
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
     }
 
     @Test
@@ -301,7 +476,9 @@ class EditorMenuTest extends AcceptanceTest {
         EditorMenu editorMenu = new EditorMenu(viewport);
         activateDeleteTool(editorMenu);
 
-        Solid empty = Solids.createSolid();   // no vertices - abandoned in-progress polygon, pre-P1-08
+        // no vertices - the editor itself cannot produce this since P1-08, but a legacy level file
+        // saved before P1-08 landed still can
+        Solid empty = Solids.createSolid();
         Solid real = Solids.createSolid();
         real.addVertex(new Vector2(0f, 0f));
 
@@ -436,11 +613,57 @@ class EditorMenuTest extends AcceptanceTest {
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
         draw(editorMenu, shapeRenderer);
 
-        // the drawn vertices are copies - getShape() deep-copies - so these match by Vector2's
-        // value equality, not by identity
+        // matched by Vector2's value equality, not identity - the buffered vertices are the same
+        // objects clickAt placed, but comparing by value keeps this test agnostic to that
+        verify(shapeRenderer).line(new Vector2(0f, 0f), new Vector2(2f, 0f));   // buffered edge, v0 to v1
         verify(shapeRenderer).line(new Vector2(2f, 0f), new Vector2(1f, 3f));   // aiming, from the last vertex
         verify(shapeRenderer).line(new Vector2(1f, 3f), new Vector2(0f, 0f));   // closing, back to the first
-        verify(shapeRenderer, times(2)).line(any(Vector2.class), any(Vector2.class));
+        verify(shapeRenderer, times(3)).line(any(Vector2.class), any(Vector2.class));
+    }
+
+    @Test
+    void bufferedEdgesAreEmptyForFewerThanTwoVertices() {
+        assertThat(EditorMenu.bufferedEdges(List.of())).isEmpty();
+        assertThat(EditorMenu.bufferedEdges(List.of(new Vector2(0f, 0f)))).isEmpty();
+    }
+
+    @Test
+    void bufferedEdgesConnectConsecutiveVerticesWithoutClosingTheLoop() {
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 v1 = new Vector2(2f, 0f);
+        Vector2 v2 = new Vector2(2f, 2f);
+
+        List<Line2> edges = EditorMenu.bufferedEdges(List.of(v0, v1, v2));
+
+        assertThat(edges).hasSize(2);
+        assertThat(edges.get(0).vector1).isSameAs(v0);
+        assertThat(edges.get(0).vector2).isSameAs(v1);
+        assertThat(edges.get(1).vector1).isSameAs(v1);
+        assertThat(edges.get(1).vector2).isSameAs(v2);
+    }
+
+    @Test
+    void theBufferedEdgesAreVisibleWhileAPolygonIsStillBeingDrawn() {
+        Viewport viewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(viewport);
+        editorMenu.getPointedOption().runAction();   // NONE -> POLYGON
+
+        Vector2 v0 = new Vector2(0f, 0f);
+        Vector2 v1 = new Vector2(4f, 0f);
+        Vector2 v2 = new Vector2(4f, 4f);
+        clickAt(viewport, editorMenu, v0);
+        clickAt(viewport, editorMenu, v1);
+        clickAt(viewport, editorMenu, v2);
+
+        // nothing is registered with Solids yet - if drawPolygonPreview relied on Solids.draw for
+        // these edges, as it did before P1-08's buffer, this level would render nothing but crosses
+        assertThat(Solids.getInstance().getSolids()).isEmpty();
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        draw(editorMenu, shapeRenderer);
+
+        verify(shapeRenderer).line(v0, v1);
+        verify(shapeRenderer).line(v1, v2);
     }
 
     @Test
