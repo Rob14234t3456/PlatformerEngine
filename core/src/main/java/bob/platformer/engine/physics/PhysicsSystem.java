@@ -33,8 +33,16 @@ public final class PhysicsSystem {
         }
     }
 
-    /** Steps a single particle row: gravity/air-resistance integration, then the collision sweep. */
-    private static void step(PhysicsWorld physicsWorld, int row, float delta) {
+    /**
+     * Steps a single particle row: gravity/air-resistance integration, then the collision sweep.
+     *
+     * @return the winning hit's fraction of this frame's displacement, or
+     *         {@link Float#POSITIVE_INFINITY} if nothing was hit. Returned rather than recorded
+     *         anywhere: the value drives nothing in the game (resolution snaps to the hit point, and
+     *         the fraction only picks the winner), so returning it is the only way a test can pin
+     *         that it is a genuine time of impact - see {@code PhysicsSystemTest}.
+     */
+    static float step(PhysicsWorld physicsWorld, int row, float delta) {
         ParticleTable particles = physicsWorld.particles();
         EdgeTable edges = physicsWorld.edges();
 
@@ -82,9 +90,18 @@ public final class PhysicsSystem {
 
             // fraction of this frame's displacement at which the particle reaches the intersection
             // point, so that the nearest hit wins instead of whichever solid/edge happens to be
-            // iterated first
+            // iterated first. Measured from the trajectory origin S = (x, y), which is still the
+            // pre-integration position here: ((X - S) . D) / |D|^2. That makes it a genuine time of
+            // impact in [0, 1] rather than only an ordering key - P2-09 puts curve hits on this same
+            // scale, and cannot reproduce an arbitrary offset.
+            //
+            // Dropping the origin term (as this did before P2-01) shifts every candidate by the same
+            // constant (S . D) / |D|^2, since S and D are fixed for the whole edge loop, so argmin is
+            // unchanged and nearest-hit-wins was already correct. That is why restoring the term
+            // moves nothing observable and looks like a no-op - do not "simplify" it back out.
             float fraction = displacement.isZero() ? 0
-                : candidatePoint.dot(displacement) / displacement.len2();
+                : ((candidatePoint.x - x) * displacement.x + (candidatePoint.y - y) * displacement.y)
+                    / displacement.len2();
 
             if (fraction < bestFraction) {
                 // A destroyed solid's rows survive in EdgeTable until the next syncSolids rebuild,
@@ -127,6 +144,8 @@ public final class PhysicsSystem {
 
         particles.setPosition(row, x, y);
         particles.setVelocity(row, vx, vy);
+
+        return bestFraction;
     }
 
 }
