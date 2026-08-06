@@ -15,13 +15,15 @@ public class LevelSaver {
     public static void saveSolidsToFile(String levelName, List<Solid> solids) {
         FileHandle levelFile = getLevelFile(levelName);
 
-        String output = solids.stream().map(
-            solid -> solid.getShape()
-                .getEdges().stream()
-                .map(line -> line.vector1)
-                .map(vector -> vector.x + " " + vector.y + ",")
-                .reduce((a, b) -> a + b)
-                .orElse(""))
+        String output = solids.stream()
+            .filter(solid -> !solid.getShape().getEdges().isEmpty())
+            .map(
+                solid -> solid.getShape()
+                    .getEdges().stream()
+                    .map(line -> line.vector1)
+                    .map(vector -> vector.x + " " + vector.y + ",")
+                    .reduce((a, b) -> a + b)
+                    .orElse(""))
             .reduce((a, b) -> a + "\n" + b)
             .orElse("");
         levelFile.writeString(output, false);

@@ -1,11 +1,11 @@
 package bob.platformer.engine.menu.levelEditor;
 
+import bob.platformer.engine.files.LevelDirectory;
 import bob.platformer.engine.files.LevelLoader;
 import bob.platformer.engine.files.LevelSaver;
 import bob.platformer.engine.menu.AbstractMenu;
 import bob.platformer.engine.menu.MenuOption;
 import bob.platformer.engine.objects.solids.Solids;
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -30,7 +30,7 @@ public class FilesIOMenu extends AbstractMenu {
                 () -> "Load Level",
                 () -> LevelLoader.loadLevel(DEFAULT_SAVE_FILENAME)));
 
-        FileHandle levelsFile = Gdx.files.internal("levels");
+        FileHandle levelsFile = LevelDirectory.levelsDirectory();
         Arrays.stream(levelsFile.list()).forEach(file ->
             addOption(
                 new MenuOption(

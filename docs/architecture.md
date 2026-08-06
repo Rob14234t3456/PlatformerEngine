@@ -1,0 +1,166 @@
+# Architecture
+
+## Module layout
+
+The project is a standard `gdx-liftoff`-generated Gradle multi-module build with two subprojects.
+
+```mermaid
+graph LR
+    subgraph lwjgl3 ["lwjgl3 (desktop launcher)"]
+        Lwjgl3Launcher
+        Packer
+        StartupHelper
+    end
+
+    subgraph core ["core (shared game logic)"]
+        Main
+        Menus["menu.*"]
+        Physics["objects.particles.*"]
+        Solids["objects.solids.*"]
+        Files["files.*"]
+        Geometry["util.geometry.*"]
+    end
+
+    Lwjgl3Launcher -->|"new Main()"| Main
+    StartupHelper -.->|"JVM bootstrap (macOS / Windows workarounds)"| Lwjgl3Launcher
+    Packer -.->|"offline tool: packs assets/sprites into assets/packs"| Geometry
+    Main --> Menus
+    Main --> Physics
+    Main --> Solids
+    Menus --> Files
+    Physics --> Solids
+    Solids --> Geometry
+    Physics --> Geometry
+```
+
+- **`core`** has no dependency on any windowing backend; it only depends on `gdx` (the libGDX API) and Lombok.
+- **`lwjgl3`** depends on `core` and the LWJGL3 backend, and is the only module that is actually run
+  (`lwjgl3:run` / the built jar). There is no Android/HTML/iOS backend module in this project.
+- `Packer` is a standalone `main()` utility (not wired into any Gradle task) that regenerates the sprite
+  texture atlas in `assets/packs/pack.atlas` from `assets/sprites/`. See [build-and-modules.md](build-and-modules.md).
+
+## Runtime component graph
+
+Everything is wired together inside `Main.create()`. Most managers (`Menus`, `Solids`) are static
+registries or singletons rather than objects passed around explicitly, so the diagram below shows the
+*effective* dependency graph, not just constructor parameters.
+
+```mermaid
+graph TD
+    Main["Main (ApplicationAdapter)"]
+
+    Main -->|construct + drive per-frame| Menus["Menus (static registry)"]
+    Menus -->|controls/draw dispatch| AbstractMenu
+
+    AbstractMenu <|.. DebuggerMenu
+    AbstractMenu <|.. EditorMenu
+    AbstractMenu <|.. FilesIOMenu
+
+    DebuggerMenu -->|reads position, teleports player, screenshots| Player
+    EditorMenu -->|places vertices on| Solids["Solids (static registry)"]
+    FilesIOMenu -->|Save/Load buttons| LevelSaver
+    FilesIOMenu -->|Save/Load buttons| LevelLoader
+
+    Main -->|"player.controls() / draw()"| Player["Player (singleton Particle)"]
+    Main -->|"syncSolids() / step(delta)"| PhysicsWorld["PhysicsWorld (singleton)"]
+    PhysicsWorld -->|sweeps every row via| PhysicsSystem
+    PhysicsWorld --> ParticleTable
+    PhysicsWorld --> EdgeTable
+    Player -.->|entity + row, via ECS| PhysicsWorld
+    Solids -->|entity + edges, via ECS| PhysicsWorld
+    Solids -->|owns list of| Solid
+    Solid <|.. OscillatingSquare
+    Solid -->|shape math via, on sync only| Geometry["Polygon2 / Line2"]
+
+    LevelLoader -->|repopulates| Solids
+    LevelSaver -->|reads| Solids
+    LevelLoader --> Paths
+    LevelSaver --> Paths
+```
+
+> `Particle`/`Player` no longer touch `Solids` directly at all - the collision sweep runs entirely
+> inside `PhysicsWorld`/`PhysicsSystem` over flattened table rows. See
+> [data-model.md](data-model.md) for the full data model (row layouts, the ECS join, and how
+> `Solid`s get flattened into edges) and [physics-and-collision.md](physics-and-collision.md) for the
+> collision algorithm itself.
+
+Key characteristics of this graph, elaborated in the other docs:
+
+- **`Menus`, `Solids`, and `Player` are all effectively global/static state.** `Menus` and `Solids` are
+  accessed exclusively through static methods; `Player` and `Solids` also expose a lazy-initialized
+  singleton (`getInstance()`). Nothing in `Main` holds the only reference to these — any class in the
+  codebase can reach into them directly. See [code-review-report.md](code-review-report.md) (Global
+  mutable state) for the implications.
+- **Menus self-register.** `AbstractMenu`'s constructor calls `Menus.addMenu(this)`, so simply
+  `new DebuggerMenu(viewport)` is enough to wire a menu into the input/draw loop — `Main` never keeps a
+  reference to the menus it creates.
+- **`Solid`s never talk back to `Player` by name except for one special case:** `Solid.logic()` checks
+  `Player.getInstance().getContactSolid() == this` (guarded by `Player.hasInstance()`, so solid-only
+  code paths never force the singleton into existence) to know whether it should carry the player
+  along with it (used by `OscillatingSquare`, a moving platform). This is the one place gameplay code
+  and the "physics engine" are tightly coupled.
+
+## Main game loop
+
+`Main` implements libGDX's `ApplicationAdapter` lifecycle. `create()` runs once at startup; `render()` runs
+every frame.
+
+```mermaid
+sequenceDiagram
+    participant GDX as libGDX runtime
+    participant Main
+    participant Menus
+    participant Player
+    participant Solids
+    participant PhysicsWorld
+
+    GDX->>Main: create()
+    Main->>Main: build batch/shapeRenderer/font/viewport
+    Main->>Player: Player.getInstance()
+    Note over Player: lazily constructs the singleton,<br/>which creates its entity + particle-table row in PhysicsWorld
+    Main->>Menus: new DebuggerMenu(viewport)
+    Main->>Menus: new EditorMenu(viewport)
+    Main->>Menus: new FilesIOMenu()
+    Main->>Solids: create test solid + OscillatingSquare
+
+    loop every frame
+        GDX->>Main: render()
+        Main->>Main: input()
+        Main->>Player: player.controls()
+        Main->>Menus: Menus.controls()
+        Main->>Main: logic()
+        Main->>Solids: Solids.logic()
+        Main->>PhysicsWorld: syncSolids(Solids.getSolids())
+        Main->>PhysicsWorld: step(delta)
+        Note over PhysicsWorld: steps every registered particle row<br/>(today: just the player's)
+        Main->>Main: draw()
+        Main->>Player: player.draw(batch)
+        Main->>Solids: Solids.draw(shapeRenderer)
+        Main->>Menus: Menus.draw(batch, viewport, shapeRenderer, font)
+    end
+
+    GDX->>Main: dispose()
+    Main->>Main: batch.dispose(), shapeRenderer.dispose()
+```
+
+Note that `input()` runs before `logic()`, so a key press this frame can affect this frame's physics step
+(e.g. jump input is consumed by `Player.controls()` into the player's particle row before
+`PhysicsWorld.step()` integrates it).
+
+## Package layout
+
+| Package | Responsibility |
+|---|---|
+| `bob.platformer.engine` | `Main` (entry point/game loop), `PhysicsConstants` |
+| `bob.platformer.engine.files` | Level persistence: `LevelLoader`, `LevelSaver`, `Paths` |
+| `bob.platformer.engine.menu` | Generic menu framework: `AbstractMenu`, `Menus`, `MenuOption` |
+| `bob.platformer.engine.menu.debug` | `DebuggerMenu` — runtime inspection/debug tools |
+| `bob.platformer.engine.menu.levelEditor` | `EditorMenu` (polygon placement), `FilesIOMenu` (save/load UI) |
+| `bob.platformer.engine.objects.particles` | `Particle` — physics body base class (an ECS entity backed by a `ParticleTable` row) |
+| `bob.platformer.engine.objects.particles.player` | `Player`, `PlayerStates` |
+| `bob.platformer.engine.objects.solids` | `Solid`, `Solids`, `OscillatingSquare` |
+| `bob.platformer.engine.physics` | `PhysicsWorld`, `PhysicsSystem`, `ParticleTable`, `EdgeTable`, `EdgeMath` — the data-driven collision core; see [data-model.md](data-model.md) |
+| `bob.platformer.engine.physics.store` | `FloatTable`, `FloatBufferAllocator` — the underlying flat row storage |
+| `bob.platformer.engine.ecs` | `World` and its components (`ParticleRef`, `EdgeBlockRef`, `SolidRef`) — the minimal entity/component join between gameplay objects and physics rows |
+| `bob.platformer.engine.render` | `Positioned`, `Renderable` — decouples the render pipeline from how position is actually stored |
+| `util.geometry` | `Line2`, `Polygon2` — shape/intersection math, backend-agnostic (no libGDX app dependency beyond `Vector2`); still used everywhere outside the hot collision-sweep loop. Also `CubicSegment` and `CubicSolver`, the cubic Bézier primitives (evaluation, derivatives, curvature, closed-form real roots) — pure geometry, not yet referenced by anything in `bob.platformer.engine` |
