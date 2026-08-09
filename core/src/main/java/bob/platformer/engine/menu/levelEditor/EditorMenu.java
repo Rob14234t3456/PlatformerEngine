@@ -167,7 +167,7 @@ public class EditorMenu extends AbstractMenu {
     private boolean canCloseAt(Vector2 cursor) {
 
         return pendingVertices.size() >= 2
-                && pendingVertices.get(0).dst2(cursor) < CLOSE_RADIUS_SQUARED;
+                && pendingVertices.getFirst().dst2(cursor) < CLOSE_RADIUS_SQUARED;
     }
 
     private void commitPolygon() {
@@ -289,13 +289,13 @@ public class EditorMenu extends AbstractMenu {
             return List.of();
         }
 
-        Line2 aiming = new Line2(placedVertices.get(placedVertices.size() - 1), cursor);
+        Line2 aiming = new Line2(placedVertices.getLast(), cursor);
         if (placedVertices.size() == 1) {
             // the closing line would be the aiming line reversed - one segment, drawn once
             return List.of(aiming);
         }
 
-        return List.of(aiming, new Line2(cursor, placedVertices.get(0)));
+        return List.of(aiming, new Line2(cursor, placedVertices.getFirst()));
     }
 
     /**

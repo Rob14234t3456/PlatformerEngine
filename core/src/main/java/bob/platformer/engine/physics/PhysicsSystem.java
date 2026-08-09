@@ -123,14 +123,29 @@ public final class PhysicsSystem {
         }
 
         if (bestEdge >= 0) {
-            Vector2 parallel = new Vector2();
+            // Split this frame's displacement into the two components the surface treats
+            // differently: tangent (along the edge) and normal (into the edge). parallelize gives
+            // the tangent by projecting onto the edge direction, so the normal is simply whatever
+            // it discarded - no need to build, orient, or normalise a normal vector, and no
+            // dependence on which way round the edge's endpoints happen to be stored.
+            Vector2 tangent = new Vector2();
             EdgeMath.parallelize(0, 0, displacement.x, displacement.y,
                 edges.x1(bestEdge), edges.y1(bestEdge), edges.x2(bestEdge), edges.y2(bestEdge),
-                parallel);
+                tangent);
+            float normalX = displacement.x - tangent.x;
+            float normalY = displacement.y - tangent.y;
 
+            // Friction damps the tangent (sliding); bounce reflects the normal (restitution).
+            // bounce = 0 negates the normal component entirely, leaving pure tangential slide -
+            // byte-for-byte the pre-bounce behaviour, and the default for every particle, since
+            // ParticleTable rows are zero-initialised. bounce = 1 flips it, which makes the whole
+            // vector the mirror image of the incoming one about the edge line: identical to the
+            // textbook d - 2(d.n)n, because d - 2*normal == tangent - normal.
             float friction = edges.friction(bestEdge);
-            vx = parallel.x * (1 - friction) / delta; // unscale velocity by delta to give actual velocity
-            vy = parallel.y * (1 - friction) / delta;
+            float bounce = particles.bounce(row);
+            // unscale velocity by delta to give actual velocity
+            vx = (tangent.x * (1 - friction) - normalX * bounce) / delta;
+            vy = (tangent.y * (1 - friction) - normalY * bounce) / delta;
             x = bestPoint.x;
             y = bestPoint.y;
 

@@ -30,6 +30,13 @@ class PlayerTest extends AcceptanceTest {
 
     private static final float DELTA = 0.1f;
 
+    /**
+     * A realistic 60Hz frame. The buffering and ground-memory windows are measured in seconds and
+     * are only a frame or two long at that rate, so tests that count frames against them need a
+     * plausible frame time rather than the coarse {@link #DELTA} the velocity tests use.
+     */
+    private static final float FRAME = 1f / 60f;
+
     @BeforeEach
     void mockGraphics() {
         Gdx.graphics = mock(Graphics.class);
@@ -169,6 +176,182 @@ class PlayerTest extends AcceptanceTest {
 
         assertThat(player.getVx()).isCloseTo(0f, offset(0.01f));
         assertThat(player.getVy()).isCloseTo(0f, offset(0.01f));
+    }
+
+    @Test
+    void jumpPressedWhileAirborneFiresOnTheFrameContactIsMade() {
+        // The buffering case: the press and the contact never coincide. Frame 1 has the press and no
+        // contact, frame 2 has the contact and no press - which the old
+        // "isKeyJustPressed && contact != null" gate would drop on the floor.
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid solid = Solids.createSolid();
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(true);
+
+        player.controls();
+
+        assertThat(player.getVy()).as("airborne press must not jump on its own").isCloseTo(0f, offset(0.01f));
+
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(false);
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+
+        player.controls();
+
+        assertThat(player.getVy()).isCloseTo(Player.JUMP_SPEED, offset(0.02f));
+    }
+
+    @Test
+    void jumpPressedTooLongBeforeLandingIsNotBuffered() {
+        // same setup as above, but enough frames pass for the buffer to lapse
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid solid = Solids.createSolid();
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(true);
+
+        player.controls();
+
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(false);
+        int framesToOutlastBuffer = (int) Math.ceil(Player.JUMP_BUFFER_SECONDS / FRAME) + 1;
+        IntStream.range(0, framesToOutlastBuffer).forEach(i -> player.controls());
+        player.setVelocity(0f, 0f);
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+
+        player.controls();
+
+        assertThat(player.getVy()).isCloseTo(0f, offset(0.01f));
+    }
+
+    @Test
+    void aSingleJumpPressCannotFireTwiceWhileStillBuffered() {
+        // the press stays "just pressed" for one frame only, but the buffer outlives it, so the
+        // window has to be consumed by the jump rather than merely expiring
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(true);
+
+        player.controls();
+        float afterFirstJump = player.getVy();
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(false);
+        player.setVelocity(0f, 0f);
+        player.controls();
+
+        assertThat(afterFirstJump).isCloseTo(Player.JUMP_SPEED, offset(0.02f));
+        assertThat(player.getVy()).as("second frame must not re-fire the same press")
+            .isCloseTo(0f, offset(0.01f));
+    }
+
+    @Test
+    void groundedSurvivesTheContactlessFramesBetweenBounces() {
+        // A bouncy player holds contact only on the frames a hit actually resolves. Without the
+        // ground-memory window every gap between bounces would read as mid-air.
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+
+        player.controls();
+        assertThat(player.isGrounded()).isTrue();
+
+        PhysicsWorld.getInstance().particles().clearContact(player.getRow());
+        player.controls();
+
+        assertThat(player.isGrounded()).as("one contactless frame is not airborne").isTrue();
+
+        int framesToOutlastMemory = (int) Math.ceil(Player.GROUND_MEMORY_SECONDS / FRAME) + 1;
+        IntStream.range(0, framesToOutlastMemory).forEach(i -> player.controls());
+
+        assertThat(player.isGrounded()).as("but staying off the surface eventually is").isFalse();
+    }
+
+    @Test
+    void contactWithLittleNormalVelocityCountsAsSlidingAlongTheSurface() {
+        // floor edge (0,0)->(1,0) has normal (0,1), so vy is the normal component: 0.5 is well under
+        // MAX_SLIDE_NORMAL_SPEED even though the player is moving quickly *along* the surface
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+        player.setVelocity(8f, 0.5f);
+
+        player.controls();
+
+        assertThat(player.isGrounded()).isTrue();
+    }
+
+    @Test
+    void contactWithLargeNormalVelocityIsAirborneDespiteTouchingTheSurface() {
+        // same contact, same edge, but leaving it at 4 units/s along the normal - a real bounce, so
+        // controls and animation must treat it as mid-air rather than as ground
+        AnimationSource animationSource = mock(AnimationSource.class);
+        when(animationSource.getAnimation(any(PlayerStates.class)))
+            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(animationSource);
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+        player.setVelocity(0f, 4f);
+
+        player.controls();
+        player.draw(mock(Batch.class));
+
+        assertThat(player.isGrounded()).isFalse();
+        assertThat(player.canJump()).as("airborne, but still in contact with something to push off")
+            .isTrue();
+        verify(animationSource).getAnimation(PlayerStates.JUMPING);
+    }
+
+    @Test
+    void jumpFiresOnTheFirstBounceEvenThoughItIsTooFastToBeASlide() {
+        // The bug this pins: MAX_SLIDE_NORMAL_SPEED used to gate jumping as well as the slide
+        // classification, so a bouncy player could not jump out of their own bounce. At bounce =
+        // 0.5f a landing at 6 units/s rebounds at 3 - correctly "not sliding", but still a surface
+        // in contact - and the jump was refused until a later, slower bounce fell under the
+        // threshold, which played as "I can only jump on the second bounce".
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid solid = Solids.createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+        player.setVelocity(0f, 3f);
+        when(Gdx.input.isKeyJustPressed(Player.CONTROL_MOVE_JUMP)).thenReturn(true);
+
+        player.controls();
+
+        // JUMP_SPEED along the normal, on top of the 3 the bounce already gave, plus the .15f
+        // carry-over of the pre-jump velocity: 3 + 9 + 0.45. Under the old gate this frame did
+        // nothing at all and vy stayed at 3.
+        assertThat(player.getVy()).isCloseTo(12.45f, offset(0.02f));
+        assertThat(player.canJump()).as("the contact is spent, not still good for a second jump")
+            .isFalse();
+    }
+
+    @Test
+    void aHardBounceOffAWallDoesNotHijackGroundRelativeMovement() {
+        // groundNormal and contactNormal are separate for this case. The player is grounded on the
+        // floor (normal (0,1)) by memory, then bounces hard off a wall (normal (1,0)) - too fast to
+        // be a slide. Sharing one normal would project the next LEFT input along the *wall*, so
+        // pressing left would accelerate the player straight up instead of moving them left.
+        when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Solid floor = Solids.createSolid();
+        putOnEdge(player, floor, new Vector2(0, 0), new Vector2(1, 0));
+
+        player.controls();
+        assertThat(player.isGrounded()).isTrue();
+
+        // now hard contact with a vertical wall, whose edge (0,1)->(0,0) has normal (1,0)
+        Solid wall = Solids.createSolid();
+        putOnEdge(player, wall, new Vector2(0, 1), new Vector2(0, 0));
+        player.setVelocity(4f, 0f);
+        when(Gdx.input.isKeyPressed(Player.CONTROL_MOVE_LEFT)).thenReturn(true);
+
+        player.controls();
+
+        // still grounded on the floor's memory, so movement runs along the floor tangent: vx picks
+        // up -MOVE_SPEED * FRAME and vy is untouched by the input
+        assertThat(player.getVx()).isCloseTo(4f - Player.MOVE_SPEED * FRAME, offset(0.01f));
+        assertThat(player.getVy()).as("left must not become up").isCloseTo(0f, offset(0.01f));
     }
 
     @Test

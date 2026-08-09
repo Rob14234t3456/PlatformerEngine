@@ -28,7 +28,8 @@ public class ParticleTable {
     public static final int COL_VX = 2;
     public static final int COL_VY = 3;
     public static final int COL_RADIUS = 4;
-    public static final int STRIDE = 5;
+    public static final int COL_BOUNCE = 5;
+    public static final int STRIDE = 6;
 
     private static final int NO_CONTACT = -1;
 
@@ -83,6 +84,14 @@ public class ParticleTable {
 
     public void setRadius(int row, float radius) {
         table.set(row, COL_RADIUS, radius);
+    }
+
+    public float bounce(int row) {
+        return table.get(row, COL_BOUNCE);
+    }
+
+    public void setBounce(int row, float bounce) {
+        table.set(row, COL_BOUNCE, bounce);
     }
 
     public int contactOwnerEntity(int row) {
