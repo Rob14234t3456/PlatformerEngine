@@ -24,7 +24,8 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 public class Main extends ApplicationAdapter {
 
     private Batch batch;
-    private ShapeRenderer shapeRenderer;
+    private ShapeRenderer lineShapeRenderer;
+    private ShapeRenderer fillShapeRenderer;
     private BitmapFont font;
     private Viewport viewport;
 
@@ -32,11 +33,15 @@ public class Main extends ApplicationAdapter {
 
     @Override
     public void create() {
+
         batch = new SpriteBatch();
-        shapeRenderer = new ShapeRenderer();
+        lineShapeRenderer = new ShapeRenderer();
+        fillShapeRenderer = new ShapeRenderer();
+
         font = new BitmapFont(Gdx.files.internal("arial.fnt"));
         font.setUseIntegerPositions(false);
         font.getData().setScale(.0066f);
+
         viewport = new ExtendViewport(12, 8);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
@@ -75,7 +80,8 @@ public class Main extends ApplicationAdapter {
     @Override
     public void dispose() {
         batch.dispose();
-        shapeRenderer.dispose();
+        lineShapeRenderer.dispose();
+        fillShapeRenderer.dispose();
         font.dispose();
         player.dispose();
     }
@@ -96,19 +102,23 @@ public class Main extends ApplicationAdapter {
         ScreenUtils.clear(Color.GRAY);
         viewport.apply();
         batch.setProjectionMatrix(viewport.getCamera().combined);
-        shapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
+        fillShapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
+        lineShapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
+
+        fillShapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        Solids.drawFill(fillShapeRenderer);
+        fillShapeRenderer.end();
+
+        lineShapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        Solids.drawWireframe(lineShapeRenderer);
+        Menus.drawShapes(viewport, lineShapeRenderer, font);
+        lineShapeRenderer.end();
 
         batch.begin();
         batch.setColor(Color.WHITE);
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-
         player.draw(batch);
-
-        Solids.draw(shapeRenderer);
-        Menus.draw(batch, viewport, shapeRenderer, font);
-
+        Menus.drawText(batch, viewport, font);
         batch.end();
-        shapeRenderer.end();
     }
 
 }

@@ -53,7 +53,7 @@ public final class EdgeMath {
 
         if (determinant != 0) {
             float t = (1 / determinant) * ((bDx * (by1 - ay1)) - (bDy * (bx1 - ax1)));
-            float u = (1 / determinant) * ((aDx * (ay1 - by1)) - (aDy * (ax1 - bx1)));
+            float u = (1 / determinant) * ((aDx * (by1 - ay1)) - (aDy * (bx1 - ax1)));
 
             if (0f - tolerance <= t && t <= 1f + tolerance
                 && 0f - tolerance <= u && u <= 1f + tolerance) {

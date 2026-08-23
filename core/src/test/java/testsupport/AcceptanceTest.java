@@ -61,6 +61,7 @@ public abstract class AcceptanceTest {
     @BeforeEach
     void resetSharedState() {
         Solids.clearSolids();
+        Solids.setWireframeEnabled(false);
         PhysicsWorld.getInstance().clear();
         Menus.clearMenus();
         Player.setInstanceForTesting(null);

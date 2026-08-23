@@ -134,7 +134,8 @@ class AbstractMenuTest extends AcceptanceTest {
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
         BitmapFont font = mock(BitmapFont.class);
 
-        menu.draw(batch, viewport, shapeRenderer, font);
+        menu.drawShapes(viewport, shapeRenderer, font);
+        menu.drawText(batch, viewport, font);
 
         verifyNoInteractions(batch, viewport, shapeRenderer, font);
     }
@@ -151,7 +152,8 @@ class AbstractMenuTest extends AcceptanceTest {
         RecordingFont font = new RecordingFont();
         when(viewport.getWorldHeight()).thenReturn(10f);
 
-        menu.draw(batch, viewport, shapeRenderer, font);
+        menu.drawShapes(viewport, shapeRenderer, font);
+        menu.drawText(batch, viewport, font);
 
         verify(viewport, times(2)).getWorldHeight();
         verify(shapeRenderer).setColor(any(Color.class));

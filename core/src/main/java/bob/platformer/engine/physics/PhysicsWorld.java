@@ -44,6 +44,7 @@ public final class PhysicsWorld {
     private final EdgeTable edges = new EdgeTable(FloatBufferAllocator.HEAP);
 
     private final Map<Integer, Vector2> lastSyncedPosition = new HashMap<>();
+    private final Map<Integer, Vector2> lastSyncedVelocity = new HashMap<>();
     private boolean topologyDirty = true;
 
     private PhysicsWorld() {
@@ -73,6 +74,7 @@ public final class PhysicsWorld {
      */
     public void forgetSolid(int entity) {
         lastSyncedPosition.remove(entity);
+        lastSyncedVelocity.remove(entity);
     }
 
     /** Test-visible only: whether {@code entity} has a remembered sync position. */
@@ -112,7 +114,7 @@ public final class PhysicsWorld {
             topologyDirty = false;
         } else {
             for (Solid solid : solids) {
-                if (positionChanged(solid)) {
+                if (positionChanged(solid) || velocityChanged(solid)) {
                     rewriteBlock(solid);
                 }
             }
@@ -124,6 +126,7 @@ public final class PhysicsWorld {
         particles.clear();
         edges.clear();
         lastSyncedPosition.clear();
+        lastSyncedVelocity.clear();
         topologyDirty = true;
     }
 
@@ -142,7 +145,8 @@ public final class PhysicsWorld {
             int start = edges.rowCount();
             for (Line2 edge : solidEdges) {
                 edges.addEdge(edge.vector1.x, edge.vector1.y, edge.vector2.x, edge.vector2.y,
-                    solid.getFriction(), solid.getEntity());
+                    solid.getFriction(), solid.getVelocity().x, solid.getVelocity().y,
+                    solid.getEntity());
             }
             world.set(solid.getEntity(), new EdgeBlockRef(start, solidEdges.size()));
             rememberPosition(solid);
@@ -156,7 +160,7 @@ public final class PhysicsWorld {
         for (int i = 0; i < block.count; i++) {
             Line2 edge = solidEdges.get(i);
             edges.setEdge(block.start + i, edge.vector1.x, edge.vector1.y, edge.vector2.x, edge.vector2.y,
-                solid.getFriction());
+                solid.getFriction(), solid.getVelocity().x, solid.getVelocity().y);
         }
         rememberPosition(solid);
     }
@@ -166,8 +170,14 @@ public final class PhysicsWorld {
         return last == null || !last.epsilonEquals(solid.getPosition());
     }
 
+    boolean velocityChanged(Solid solid) {
+        Vector2 last = lastSyncedVelocity.get(solid.getEntity());
+        return last == null || !last.epsilonEquals(solid.getVelocity());
+    }
+
     private void rememberPosition(Solid solid) {
         lastSyncedPosition.computeIfAbsent(solid.getEntity(), id -> new Vector2()).set(solid.getPosition());
+        lastSyncedVelocity.computeIfAbsent(solid.getEntity(), id -> new Vector2()).set(solid.getVelocity());
     }
 
 }

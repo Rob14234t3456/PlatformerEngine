@@ -94,11 +94,10 @@ Key characteristics of this graph, elaborated in the other docs:
 - **Menus self-register.** `AbstractMenu`'s constructor calls `Menus.addMenu(this)`, so simply
   `new DebuggerMenu(viewport)` is enough to wire a menu into the input/draw loop — `Main` never keeps a
   reference to the menus it creates.
-- **`Solid`s never talk back to `Player` by name except for one special case:** `Solid.logic()` checks
-  `Player.getInstance().getContactSolid() == this` (guarded by `Player.hasInstance()`, so solid-only
-  code paths never force the singleton into existence) to know whether it should carry the player
-  along with it (used by `OscillatingSquare`, a moving platform). This is the one place gameplay code
-  and the "physics engine" are tightly coupled.
+- **`Solid`s never talk back to `Player` by name.** `Solid.logic()` used to reach into the singleton to
+  carry whichever player was standing on it; that coupling is gone. A moving platform now carries its
+  rider because `PhysicsSystem` sweeps in the edge's own frame and resolves friction there — see
+  [physics-and-collision.md](physics-and-collision.md) (Moving platforms).
 
 ## Main game loop
 
@@ -134,14 +133,22 @@ sequenceDiagram
         Main->>PhysicsWorld: step(delta)
         Note over PhysicsWorld: steps every registered particle row<br/>(today: just the player's)
         Main->>Main: draw()
+        Main->>Solids: Solids.drawFill(fillShapeRenderer)
+        Main->>Solids: Solids.drawWireframe(lineShapeRenderer)
+        Main->>Menus: Menus.drawShapes(viewport, lineShapeRenderer, font)
         Main->>Player: player.draw(batch)
-        Main->>Solids: Solids.draw(shapeRenderer)
-        Main->>Menus: Menus.draw(batch, viewport, shapeRenderer, font)
+        Main->>Menus: Menus.drawText(batch, viewport, font)
     end
 
     GDX->>Main: dispose()
-    Main->>Main: batch.dispose(), shapeRenderer.dispose()
+    Main->>Main: batch.dispose(), lineShapeRenderer.dispose(), fillShapeRenderer.dispose()
 ```
+
+`draw()` is three strictly non-overlapping passes — filled shapes, line shapes, then the sprite/text
+batch — because a `ShapeRenderer` and a `SpriteBatch` cannot be interleaved: each one's `begin()` binds
+its own shader and never restores the other's, so anything the batch has queued flushes under the shape
+shader and comes out as untextured white boxes. That is why menus render in two halves
+(`Menus.drawShapes` / `Menus.drawText`) rather than one call.
 
 Note that `input()` runs before `logic()`, so a key press this frame can affect this frame's physics step
 (e.g. jump input is consumed by `Player.controls()` into the player's particle row before

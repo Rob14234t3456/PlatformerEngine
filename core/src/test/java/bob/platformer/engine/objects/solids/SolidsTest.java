@@ -2,6 +2,7 @@ package bob.platformer.engine.objects.solids;
 
 import bob.platformer.engine.ecs.EdgeBlockRef;
 import bob.platformer.engine.physics.PhysicsWorld;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector2;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class SolidsTest extends AcceptanceTest {
@@ -145,14 +148,71 @@ class SolidsTest extends AcceptanceTest {
 
     @Test
     void drawDrawsOneLineForEveryEdgeWorld() {
+        Solids.setWireframeEnabled(true);
         PhysicsWorld.getInstance().edges().addEdge(1f, 2f, 3f, 4f, 0f, 0);
         PhysicsWorld.getInstance().edges().addEdge(2f, 3f, 5f, 8f, 0f, 1);
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
 
-        Solids.draw(shapeRenderer);
+        Solids.drawWireframe(shapeRenderer);
 
         verify(shapeRenderer).line(1f, 2f, 3f, 4f);
         verify(shapeRenderer).line(2f, 3f, 5f, 8f);
+    }
+
+    @Test
+    void drawDoesNotDrawEdgeLinesWhenWireframeIsDisabled() {
+        PhysicsWorld.getInstance().edges().addEdge(1f, 2f, 3f, 4f, 0f, 0);
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+
+        Solids.drawWireframe(shapeRenderer);
+
+        verify(shapeRenderer, never()).line(1f, 2f, 3f, 4f);
+    }
+
+    @Test
+    void drawFillFillsRegisteredSolidsAsDarkGrayTriangles() {
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+
+        Solids.drawFill(shapeRenderer);
+
+        verify(shapeRenderer).setColor(Color.DARK_GRAY);
+        // the three placed vertices, wound as the ear clipper emitted them rather than as they were
+        // added - a fill has no winding requirement, unlike the edges the sweep reads
+        verify(shapeRenderer).triangle(1f, 1f, 1f, 0f, 0f, 0f);
+    }
+
+    @Test
+    void drawFillSkipsASolidWithTooFewVerticesToTriangulate() {
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+
+        Solids.drawFill(shapeRenderer);
+
+        verify(shapeRenderer, never()).triangle(anyFloat(), anyFloat(), anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
+    @Test
+    void drawFillIsIndependentOfTheWireframeToggle() {
+        // the fill is the solid; the wireframe is an overlay on top of it, so turning the overlay
+        // off must not leave the level invisible
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        solid.addVertex(new Vector2(1f, 0f));
+        solid.addVertex(new Vector2(1f, 1f));
+        Solids.setWireframeEnabled(false);
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+
+        Solids.drawFill(shapeRenderer);
+
+        // the three placed vertices, wound as the ear clipper emitted them rather than as they were
+        // added - a fill has no winding requirement, unlike the edges the sweep reads
+        verify(shapeRenderer).triangle(1f, 1f, 1f, 0f, 0f, 0f);
     }
 
     @Test
@@ -191,10 +251,11 @@ class SolidsTest extends AcceptanceTest {
 
     @Test
     void drawAddsAnArrowheadAtEveryEdgeMidpoint() {
+        Solids.setWireframeEnabled(true);
         PhysicsWorld.getInstance().edges().addEdge(0f, 0f, 2f, 0f, 0f, 0);
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
 
-        Solids.draw(shapeRenderer);
+        Solids.drawWireframe(shapeRenderer);
 
         List<Line2> expected = Solids.arrowhead(0f, 0f, 2f, 0f);
         verify(shapeRenderer).line(expected.get(0).vector1, expected.get(0).vector2);
@@ -203,6 +264,7 @@ class SolidsTest extends AcceptanceTest {
 
     @Test
     void drawRendersRegisteredSolidsEdges() {
+        Solids.setWireframeEnabled(true);
         Solid solid = Solids.createSolid();
         solid.addVertex(new Vector2(0f, 0f));
         solid.addVertex(new Vector2(1f, 0f));
@@ -210,7 +272,7 @@ class SolidsTest extends AcceptanceTest {
         PhysicsWorld.getInstance().syncSolids(Solids.getInstance().getSolids());
         ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
 
-        Solids.draw(shapeRenderer);
+        Solids.drawWireframe(shapeRenderer);
 
         verify(shapeRenderer).line(0f, 0f, 1f, 0f);
         verify(shapeRenderer).line(1f, 0f, 1f, 1f);
