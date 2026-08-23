@@ -7,9 +7,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.utils.Disposable;
 import util.geometry.Line2;
 
 import java.util.Objects;
@@ -19,18 +17,12 @@ public class Player extends Particle implements Renderable {
     // singleton
     private static Player INSTANCE;
 
-    // render-only footprint; matches the 1x1, unscaled Sprite this used to extend, so the drawn
-    // result is unchanged now that Particle no longer carries any Sprite state to derive it from
-    private static final float WIDTH = 1f;
-    private static final float HEIGHT = 1f;
-
-    private final AnimationSource animationSource;
+    private final PlayerRenderer renderer;
 
     private Player(AnimationSource animationSource) {
         super();
 
-        this.animationSource = animationSource;
-        animationTime = 0;
+        this.renderer = new PlayerRenderer(animationSource);
 
         playerState = PlayerStates.IDLE;
         setBounce(.2f);
@@ -90,7 +82,6 @@ public class Player extends Particle implements Renderable {
      */
     public static final float MAX_SLIDE_NORMAL_SPEED = 1.5f;
 
-    private float animationTime;
     private PlayerStates playerState;
 
     /**
@@ -141,9 +132,7 @@ public class Player extends Particle implements Renderable {
     }
 
     public void dispose() {
-        if (animationSource instanceof Disposable disposable) {
-            disposable.dispose();
-        }
+        renderer.dispose();
     }
 
     public void controls() {
@@ -279,15 +268,8 @@ public class Player extends Particle implements Renderable {
 
     @Override
     public void draw(Batch batch) {
-        animationTime += Gdx.graphics.getDeltaTime();
-        TextureRegion currentFrame = animationSource.getAnimation(playerState).getKeyFrame(animationTime);
-
-        // flip the animation to the player's x velocity orientation
-        currentFrame.flip(currentFrame.isFlipX() && getVx() > 0
-            || !currentFrame.isFlipX() && getVx() < 0, false);
-
-        batch.draw(currentFrame, getX(), getY(),
-            -(WIDTH * 0.3f), -HEIGHT + 1f, 1, 1, .3f, .3f, 0f);
+        renderer.draw(batch, playerState, getX(), getY(), getVx(), Gdx.graphics.getDeltaTime(),
+            1f, 1f, 0f);
     }
 
 }

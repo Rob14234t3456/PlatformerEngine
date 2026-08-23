@@ -2,10 +2,10 @@ package bob.platformer.engine.objects.particles.player;
 
 public enum PlayerStates {
 
-    IDLE        ("playerv2/idle/idle"),
-    WALKING     ("playerv2/walking/walking"),
-    JUMPING     ("playerv2/jumping/jumping"),
-    FALLING     ("playerv2/falling/falling");
+    IDLE        ("playerv3/idle/idle"),
+    WALKING     ("playerv3/walk/walk"),
+    JUMPING     ("playerv3/rise/rise"),
+    FALLING     ("playerv3/fall/fall");
 
     private final String regionName;
 

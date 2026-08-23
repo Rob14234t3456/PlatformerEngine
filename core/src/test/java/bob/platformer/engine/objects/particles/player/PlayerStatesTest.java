@@ -8,22 +8,22 @@ class PlayerStatesTest {
 
     @Test
     void idleRegionNameIsCorrect() {
-        assertThat(PlayerStates.IDLE.getRegionName()).isEqualTo("playerv2/idle/idle");
+        assertThat(PlayerStates.IDLE.getRegionName()).isEqualTo("playerv3/idle/idle");
     }
 
     @Test
     void walkingRegionNameIsCorrect() {
-        assertThat(PlayerStates.WALKING.getRegionName()).isEqualTo("playerv2/walking/walking");
+        assertThat(PlayerStates.WALKING.getRegionName()).isEqualTo("playerv3/walk/walk");
     }
 
     @Test
     void jumpingRegionNameIsCorrect() {
-        assertThat(PlayerStates.JUMPING.getRegionName()).isEqualTo("playerv2/jumping/jumping");
+        assertThat(PlayerStates.JUMPING.getRegionName()).isEqualTo("playerv3/rise/rise");
     }
 
     @Test
     void fallingRegionNameIsCorrect() {
-        assertThat(PlayerStates.FALLING.getRegionName()).isEqualTo("playerv2/falling/falling");
+        assertThat(PlayerStates.FALLING.getRegionName()).isEqualTo("playerv3/fall/fall");
     }
 
 }
