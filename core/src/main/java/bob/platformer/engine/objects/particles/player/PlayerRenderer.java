@@ -19,8 +19,8 @@ public class PlayerRenderer implements Disposable {
     private static final float FACING_LEFT = -1f;
 
     private final AnimationSource animationSource;
+    private final AnimationPlayer animationPlayer = new AnimationPlayer();
 
-    private float animationTime;
     private float facing = FACING_RIGHT;
 
     public PlayerRenderer(AnimationSource animationSource) {
@@ -29,10 +29,11 @@ public class PlayerRenderer implements Disposable {
 
     public void draw(Batch batch, PlayerStates state, float x, float y, float velocityX, float delta,
                      float scaleX, float scaleY, float rotationDeg) {
-        animationTime += delta;
+        animationPlayer.setClip(animationSource.getClip(state));
+        animationPlayer.advance(delta);
         updateFacing(velocityX);
 
-        TextureRegion frame = animationSource.getAnimation(state).getKeyFrame(animationTime);
+        TextureRegion frame = animationPlayer.getCurrentFrame();
 
         batch.draw(frame,
             x - ORIGIN_X, y - ORIGIN_Y,

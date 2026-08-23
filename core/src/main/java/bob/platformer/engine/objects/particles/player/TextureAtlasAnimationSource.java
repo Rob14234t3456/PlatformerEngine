@@ -1,31 +1,36 @@
 package bob.platformer.engine.objects.particles.player;
 
-import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 public class TextureAtlasAnimationSource implements AnimationSource, Disposable {
 
-    private static final float FRAME_DURATION = .15f;
-
     private final TextureAtlas textureAtlas;
-    private final Map<PlayerStates, Animation<TextureRegion>> animations = new EnumMap<>(PlayerStates.class);
+    private final Map<PlayerStates, AnimationClip> clips = new EnumMap<>(PlayerStates.class);
 
     public TextureAtlasAnimationSource(TextureAtlas textureAtlas) {
         this.textureAtlas = textureAtlas;
         for (PlayerStates state : PlayerStates.values()) {
-            animations.put(state, new Animation<>(
-                FRAME_DURATION, textureAtlas.findRegions(state.getRegionName()), Animation.PlayMode.LOOP));
+            Array<AtlasRegion> regions = textureAtlas.findRegions(state.getRegionName());
+            List<TextureRegion> frames = new ArrayList<>(regions.size);
+            for (TextureRegion region : regions) {
+                frames.add(region);
+            }
+            clips.put(state, AnimationClip.uniform(state.getPlayMode(), frames, state.getFrameDuration()));
         }
     }
 
     @Override
-    public Animation<TextureRegion> getAnimation(PlayerStates state) {
-        return animations.get(state);
+    public AnimationClip getClip(PlayerStates state) {
+        return clips.get(state);
     }
 
     @Override

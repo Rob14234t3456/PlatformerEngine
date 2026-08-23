@@ -1,12 +1,14 @@
 package bob.platformer.engine.objects.particles.player;
 
-import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static bob.platformer.engine.objects.particles.player.PlayMode.LOOP;
 import static bob.platformer.engine.objects.particles.player.PlayerRenderer.FRAME_SIZE;
 import static bob.platformer.engine.objects.particles.player.PlayerRenderer.ORIGIN_X;
 import static bob.platformer.engine.objects.particles.player.PlayerRenderer.ORIGIN_Y;
@@ -39,8 +41,8 @@ class PlayerRendererTest {
 
     private final TextureRegion firstFrame = new TextureRegion();
     private final TextureRegion secondFrame = new TextureRegion();
-    private final Animation<TextureRegion> animation =
-        new Animation<>(FRAME_DURATION, firstFrame, secondFrame);
+    private final AnimationClip clip =
+        AnimationClip.uniform(LOOP, List.of(firstFrame, secondFrame), FRAME_DURATION);
 
     private AnimationSource animationSource;
     private Batch batch;
@@ -52,7 +54,7 @@ class PlayerRendererTest {
     @BeforeEach
     void setUp() {
         animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any())).thenReturn(animation);
+        when(animationSource.getClip(any())).thenReturn(clip);
 
         batch = mock(Batch.class);
         doAnswer(invocation -> {
@@ -102,7 +104,7 @@ class PlayerRendererTest {
 
         renderer.draw(batch, WALKING, 0f, 0f, 0f, 0f, 1f, 1f, 0f);
 
-        verify(animationSource).getAnimation(WALKING);
+        verify(animationSource).getClip(WALKING);
         assertThat(drawArguments[ARG_REGION]).isSameAs(firstFrame);
     }
 
