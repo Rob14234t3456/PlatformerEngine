@@ -3,9 +3,13 @@ package bob.platformer.engine.objects.solids;
 import bob.platformer.engine.ecs.SolidRef;
 import bob.platformer.engine.physics.EdgeTable;
 import bob.platformer.engine.physics.PhysicsWorld;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.EarClippingTriangulator;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.ShortArray;
 import util.geometry.Line2;
 
 import java.util.ArrayList;
@@ -26,7 +30,19 @@ public final class Solids {
     private static final float ARROW_COS = (float) Math.cos(Math.toRadians(20));
     private static final float ARROW_SIN = (float) Math.sin(Math.toRadians(20));
 
+    private static final EarClippingTriangulator TRIANGULATOR = new EarClippingTriangulator();
+
+    private static boolean wireframeEnabled = false;
+
     private Solids() {
+    }
+
+    public static boolean isWireframeEnabled() {
+        return wireframeEnabled;
+    }
+
+    public static void setWireframeEnabled(boolean enabled) {
+        wireframeEnabled = enabled;
     }
 
     public static Solids getInstance() {
@@ -105,20 +121,46 @@ public final class Solids {
         getInstance().getSolids().forEach(Solid::logic);
     }
 
-    public static void draw(ShapeRenderer shapeRenderer) {
-        EdgeTable edges = PhysicsWorld.getInstance().edges();
-        for (int row = 0; row < edges.rowCount(); row++) {
-            float x1 = edges.x1(row);
-            float y1 = edges.y1(row);
-            float x2 = edges.x2(row);
-            float y2 = edges.y2(row);
+    public static void drawWireframe(ShapeRenderer lineShapeRenderer) {
+        if (wireframeEnabled) {
+            EdgeTable edges = PhysicsWorld.getInstance().edges();
+            for (int row = 0; row < edges.rowCount(); row++) {
+                float x1 = edges.x1(row);
+                float y1 = edges.y1(row);
+                float x2 = edges.x2(row);
+                float y2 = edges.y2(row);
 
-            shapeRenderer.line(x1, y1, x2, y2);
-            // the arrowhead makes the winding visible rather than merely stated: without it a
-            // counter-clockwise solid, which the sweep cannot be hit from outside, is drawn exactly
-            // like a correct one. No colour is set here - see the note on this method's caller.
-            arrowhead(x1, y1, x2, y2)
-                    .forEach(stroke -> shapeRenderer.line(stroke.vector1, stroke.vector2));
+                lineShapeRenderer.line(x1, y1, x2, y2);
+                // the arrowhead makes the winding visible rather than merely stated: without it a
+                // counter-clockwise solid, which the sweep cannot be hit from outside, is drawn exactly
+                // like a correct one. No colour is set here - see the note on this method's caller.
+                arrowhead(x1, y1, x2, y2)
+                    .forEach(stroke -> lineShapeRenderer.line(stroke.vector1, stroke.vector2));
+            }
+        }
+    }
+
+    public static void drawFill(ShapeRenderer fillShapeRenderer) {
+        fillShapeRenderer.setColor(Color.DARK_GRAY);
+        for (Solid solid : getInstance().getSolids()) {
+            List<Vector2> vertices = solid.getShape().getVertices();
+            if (vertices.size() < 3) {
+                continue;
+            }
+
+            FloatArray floats = new FloatArray(vertices.size() * 2);
+            vertices.forEach(vertex -> floats.addAll(vertex.x, vertex.y));
+            ShortArray triangles = TRIANGULATOR.computeTriangles(floats);
+
+            for (int i = 0; i < triangles.size; i += 3) {
+                int a = triangles.get(i) * 2;
+                int b = triangles.get(i + 1) * 2;
+                int c = triangles.get(i + 2) * 2;
+                fillShapeRenderer.triangle(
+                        floats.get(a), floats.get(a + 1),
+                        floats.get(b), floats.get(b + 1),
+                        floats.get(c), floats.get(c + 1));
+            }
         }
     }
 

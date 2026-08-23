@@ -78,10 +78,8 @@ class ParticleTest extends AcceptanceTest {
         floor.addVertex(new Vector2(-5f, -3f));
         syncSolids();
 
-        // the particle starts exactly on the floor's top edge (y = -0.5): Line2's intersection
-        // tolerance (see Line2Test) only accepts a hit whose "otherIntersection" fraction is close
-        // to zero, which in practice means the particle must already be touching the edge at the
-        // start of the frame - a particle merely approaching the floor this frame will not register
+        // the particle starts exactly on the floor's top edge (y = -0.5), so the hit lands at
+        // fraction zero and resolution snaps it back to where it already was
         Particle particle = new Particle();
         particle.setPosition(0f, -0.5f);
         particle.setVelocity(0f, -1f);
@@ -111,8 +109,8 @@ class ParticleTest extends AcceptanceTest {
         syncSolids();
 
         Particle particle = new Particle();
-        particle.setPosition(0f, 0f); // the hypotenuse's midpoint - see the note on the flat-floor
-        particle.setVelocity(-1f, 1.2f); // test above for why contact must start on the edge
+        particle.setPosition(0f, 0f); // the hypotenuse's midpoint
+        particle.setVelocity(-1f, 1.2f);
         particle.setBounce(1f);
 
         step();
@@ -162,9 +160,8 @@ class ParticleTest extends AcceptanceTest {
     void step_resolvesAgainstNearestIntersection_notFirstIteratedOne() {
         // Pins code-review-report.md bug #3: PhysicsSystem.step() picks whichever qualifying
         // intersection is nearest along the trajectory, not whichever solid/edge/corner happens to
-        // be iterated first. Both solids below sit within Line2's intersection tolerance of the
-        // particle's start position, so both qualify; "near" (E = -0.002) is genuinely closer than
-        // "far" (E = -0.008) and should win.
+        // be iterated first. Both solids below lie within this frame's travel, so both qualify;
+        // "near" (E = -0.002) is genuinely closer than "far" (E = -0.008) and should win.
         Solid far = Solids.createSolid();
         far.addVertex(new Vector2(-5f, -0.008f));
         far.addVertex(new Vector2(5f, -0.008f));

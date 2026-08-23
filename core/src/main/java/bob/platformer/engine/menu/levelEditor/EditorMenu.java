@@ -320,9 +320,9 @@ public class EditorMenu extends AbstractMenu {
     }
 
     @Override
-    public void draw(Batch batch, Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
+    public void drawShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
 
-        super.draw(batch, viewport, shapeRenderer, font);
+        super.drawShapes(viewport, shapeRenderer, font);
 
         // drawn per active tool, independent of Menus.isSelected(this) - controls() (and the clicks
         // it handles) runs every frame regardless of whether this menu is open, so gating rendering

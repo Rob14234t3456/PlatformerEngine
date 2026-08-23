@@ -3,6 +3,7 @@ package bob.platformer.engine.menu.debug;
 import bob.platformer.engine.menu.AbstractMenu;
 import bob.platformer.engine.menu.MenuOption;
 import bob.platformer.engine.objects.particles.player.Player;
+import bob.platformer.engine.objects.solids.Solids;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -30,6 +31,13 @@ public class DebuggerMenu extends AbstractMenu {
         addOption(new MenuOption(() -> "Player y:" + (player.getY()), this::doNothing));
         addOption(new MenuOption(() -> "Bring player to cursor", this::bringPlayerToCursor));
         addOption(new MenuOption(() -> "Screenshot", this::screenshot));
+        addOption(new MenuOption(
+                () -> "Wireframe: " + (Solids.isWireframeEnabled() ? "on" : "off"),
+                this::toggleWireframe));
+    }
+
+    private void toggleWireframe() {
+        Solids.setWireframeEnabled(!Solids.isWireframeEnabled());
     }
 
     private void bringPlayerToCursor() {

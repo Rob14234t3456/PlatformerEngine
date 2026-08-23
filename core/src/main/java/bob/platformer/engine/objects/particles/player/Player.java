@@ -42,6 +42,7 @@ public class Player extends Particle implements Renderable {
 
     public static final float MOVE_SPEED = 10f;
     public static final float JUMP_SPEED = 9f;
+    public static final float RETAINED_JUMP_VELOCITY = .8f;
 
     /**
      * How long a jump press stays live, waiting for the player to become grounded.
@@ -124,9 +125,8 @@ public class Player extends Particle implements Renderable {
 
     /**
      * Whether the singleton has been created yet, without creating it. Lets code that only cares
-     * "if there's a player, is it on me" (see {@code Solid.logic()}'s platform-carry check) avoid
-     * forcing a real {@code Player} into existence - and the disk/atlas load that comes with it -
-     * merely by asking the question.
+     * "is there a player at all" avoid forcing a real {@code Player} into existence - and the
+     * disk/atlas load that comes with it - merely by asking the question.
      */
     public static boolean hasInstance() {
         return Objects.nonNull(INSTANCE);
@@ -255,8 +255,8 @@ public class Player extends Particle implements Renderable {
         // contactNormal, not groundNormal: the jump pushes off whatever was last actually touched,
         // which for a bouncy player is often a surface the slide test rejected.
         Vector2 jumpAcceleration = contactNormal.cpy().scl(JUMP_SPEED);
-        float velocityInfluenceX = getVx() * .15f;
-        float velocityInfluenceY = getVy() * .15f;
+        float velocityInfluenceX = getVx() * RETAINED_JUMP_VELOCITY;
+        float velocityInfluenceY = getVy() * RETAINED_JUMP_VELOCITY;
 
         if (Gdx.input.isKeyPressed(CONTROL_MOVE_RIGHT)) {
             jumpAcceleration.rotateDeg(-15f);

@@ -16,7 +16,8 @@ classDiagram
         +static selectMenu(AbstractMenu)
         +static isSelected(AbstractMenu) bool
         +static controls()
-        +static draw(...)
+        +static drawShapes(...)
+        +static drawText(...)
         +static addMenu(AbstractMenu)
     }
     class AbstractMenu {
@@ -27,7 +28,8 @@ classDiagram
         -String status
         -GlyphLayout layout
         +controls()
-        +draw(Batch, Viewport, ShapeRenderer, BitmapFont)
+        +drawShapes(Viewport, ShapeRenderer, BitmapFont)
+        +drawText(Batch, Viewport, BitmapFont)
         +addOption(MenuOption)
         +getPointedOption() MenuOption
         #setStatus(String)
@@ -57,7 +59,7 @@ classDiagram
         +cursorWorldPosition() Vector2
         +deleteControls()
         +findDeleteTarget()
-        +draw(Batch, Viewport, ShapeRenderer, BitmapFont)
+        +drawShapes(Viewport, ShapeRenderer, BitmapFont)
     }
     class EditorTool {
         <<enumeration>>
@@ -119,16 +121,22 @@ sequenceDiagram
     end
 ```
 
-Drawing follows the same "ask every menu, only the selected one renders" pattern: `Menus.draw(...)` calls
-`draw(...)` on every registered menu, and each `AbstractMenu.draw` early-outs unless
-`Menus.isSelected(this)`. `EditorMenu` overrides `draw` to render its active tool's affordance *outside*
-that gate — see [Editor tool modes](#editor-tool-modes) for why.
+Drawing follows the same "ask every menu, only the selected one renders" pattern, but split across two
+passes: `Menus.drawShapes(...)` and `Menus.drawText(...)` each call the matching method on every
+registered menu, and both `AbstractMenu.drawShapes` and `AbstractMenu.drawText` early-out unless
+`Menus.isSelected(this)`. `EditorMenu` overrides `drawShapes` to render its active tool's affordance
+*outside* that gate — see [Editor tool modes](#editor-tool-modes) for why.
+
+The split exists because a `ShapeRenderer` and a `Batch` cannot be interleaved: each one's `begin()`
+binds its own shader and never restores the other's, so anything the `Batch` has queued flushes with the
+shape shader still bound and comes out as untextured white boxes. `Main.draw` brackets one shape pass and
+one batch pass, and every menu contributes to each in turn.
 
 ## The three menus
 
 | Menu | Toggle key | Options |
 |---|---|---|
-| `DebuggerMenu` | `F1` | Player X (read-only), Player Y (read-only), "Bring player to cursor" (teleport to mouse in world space), "Screenshot" (writes `screenshots/screenshot1.png` via `Gdx.files.external`) |
+| `DebuggerMenu` | `F1` | Player X (read-only), Player Y (read-only), "Bring player to cursor" (teleport to mouse in world space), "Screenshot" (writes `screenshots/screenshot1.png` via `Gdx.files.external`), "Wireframe: on/off" (toggles the edge/arrowhead overlay drawn over the solid fill, off by default) |
 | `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below). Also renders the active tool's affordance — the polygon preview or the delete highlight — independent of whether this menu is open (see [Editor tool modes](#editor-tool-modes)) |
 | `FilesIOMenu` | `F3` | "Save Level" / "Load Level" (both hardcoded to `tmp.csv`, see [level-format-and-io.md](level-format-and-io.md)), plus one auto-generated "loadLevel: `<name>`" option per subdirectory of `assets/levels/` |
 
@@ -168,12 +176,12 @@ call because `unproject` mutates and returns its argument; that is deliberate, s
 
 Since [P1-08](backlog/part-1/08-discard-in-progress-solid.md), an in-progress polygon is not a `Solid` —
 it is `pendingVertices`, a plain buffer that nothing is registered with `Solids` from until commit. That
-means `Solids.draw` has no `EdgeTable` rows for it at all, so `drawPolygonPreview` is the *only* thing
+means `Solids.drawWireframe` has no `EdgeTable` rows for it at all, so `drawPolygonPreview` is the *only* thing
 that makes the shape visible while it is being drawn, and it has to draw three distinct things:
 
 - The **buffered edges** — the segments already implied by consecutive placed vertices (`v0`–`v1`,
   `v1`–`v2`, …). Without these a 3+-vertex polygon would show only its vertex crosses and the two lines
-  to the cursor while it is being drawn, since there is no registered solid for `Solids.draw` to render
+  to the cursor while it is being drawn, since there is no registered solid for `Solids` to render
   them from. `static List<Line2> bufferedEdges(List<Vector2> placedVertices)` decides this — pure and
   package-private, like `previewSegments` below — and deliberately does not close back to the first
   vertex; that edge does not exist until commit.
@@ -205,8 +213,8 @@ units) and the ring's smaller-than-hitbox ratio both come from the
 1600px canvas to this engine's `ExtendViewport(12, 8)`.
 
 The stale-closing-edge artifact that used to sit alongside the preview — because the in-progress polygon
-was a registered `Solid` and `Solids.draw` rendered its wrapping edge too — is gone: nothing reaches the
-`EdgeTable` until the loop closes, so there is nothing for `Solids.draw` to render early.
+was a registered `Solid` and `Solids.drawWireframe` rendered its wrapping edge too — is gone: nothing reaches
+the `EdgeTable` until the loop closes, so there is nothing for `Solids` to render early.
 
 #### The delete tool's pick and highlight
 
@@ -229,7 +237,7 @@ which solid is being deleted. A left click either destroys `deleteTarget` and se
 `"deleted - no undo"`, or — when there is no target — sets it to `"nothing to delete"` (empty level) or
 `"nothing near the cursor - nothing deleted"` (something exists but nothing is in range).
 
-`EditorMenu` overrides `draw()` to render the highlight (target edges in red, a red cursor-to-centroid
+`EditorMenu` overrides `drawShapes()` to render the highlight (target edges in red, a red cursor-to-centroid
 line, a small red cross on the centroid) whenever `tool == EditorTool.DELETE` and a target exists —
 **not** gated on `Menus.isSelected(this)`. That is a deliberate deviation from how every other menu
 draws: `Menus.controls()` calls `controls()` on every registered menu regardless of which one is
@@ -271,7 +279,7 @@ text — and the status — with a reused per-instance `GlyphLayout`, and return
 unit of indent and trailing pad, with a floor of `4` so short menus keep the appearance they had when the
 width was hardcoded. The font scale (`.0066f`) and the `ExtendViewport(12, 8)` are such that
 `layout.width` already comes back in world units, so no conversion is needed. Measuring needs the font,
-which `AbstractMenu` does not hold — it is threaded from `draw` through to `drawBackground`.
+which `AbstractMenu` does not hold — it is threaded from `drawShapes` through to `drawBackground`.
 
 There is still no support for more than one menu being visible at once (e.g. an overlay combining the
 debugger readout with the editor controls).

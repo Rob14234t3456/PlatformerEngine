@@ -46,8 +46,8 @@ public class Line2 {
             // of the line at which the intersection occurs)
             float intersection = (1/ determinant) * ( (lineVector.x * (line.vector1.y - this.vector1.y))
                                                          -(lineVector.y * (line.vector1.x - this.vector1.x)) );
-            float otherIntersection = (1/ determinant) * ( (thisVector.x * (this.vector1.y - line.vector1.y))
-                                                         -(thisVector.y * (this.vector1.x - line.vector1.x)) );
+            float otherIntersection = (1/ determinant) * ( (thisVector.x * (line.vector1.y - this.vector1.y))
+                                                         -(thisVector.y * (line.vector1.x - this.vector1.x)) );
 
             // if the point of intersection is within the bounds of the line, return that point of intersection
             if (0f - tolerance <= intersection && intersection <= 1f + tolerance &&

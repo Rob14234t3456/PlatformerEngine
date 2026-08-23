@@ -1,6 +1,5 @@
 package bob.platformer.engine.objects.solids;
 
-import bob.platformer.engine.objects.particles.player.Player;
 import com.badlogic.gdx.math.Vector2;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -47,9 +46,6 @@ public class Solid {
 
     public void logic() {
         position.add(velocity);
-        if (Player.hasInstance() && Player.getInstance().getContactSolid() == this) {
-            Player.getInstance().translate(velocity.x, velocity.y);
-        }
     }
 
     public Polygon2 getShape() {

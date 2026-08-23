@@ -198,8 +198,9 @@ engine's y-**up** world space a clockwise polygon has a **negative** area — an
 `reverse()` are built on it. While the polygon tool has three or more vertices buffered, `EditorMenu`
 reports the winding on the status line (`CW - ok` / `CCW - will be reversed`), and on commit a
 counter-clockwise polygon is reversed via `Solid.reverseWinding()` before it reaches the physics
-model. Committed edges also draw a midpoint arrowhead in `Solids.draw`, so the winding is visible in
-the debug view rather than merely stated.
+model. Committed edges also draw a midpoint arrowhead in `Solids.drawWireframe`, so the winding is
+visible rather than merely stated — the wireframe overlay is off by default and toggled from the `F1`
+debugger menu ("Wireframe: on/off"); the solids themselves are always drawn as a dark grey fill.
 
 Two things this does *not* cover. Self-intersecting polygons have an ambiguous winding — the signed
 area is the difference of the lobes — and are left to the curve validator. And solids loaded from
@@ -272,8 +273,20 @@ things like wall-sliding or landing - the animation just reflects instantaneous 
 `OscillatingSquare` is a `Solid` whose `logic()` override moves it in a circle of radius 3 around
 `(3, 3)` (world space), advancing a phase counter by a **fixed** `0.01` per call rather than by
 `Gdx.graphics.getDeltaTime()` - unlike every other moving thing in the engine. `Solid.logic()`'s base
-implementation also special-cases carrying the player:
-`if (Player.hasInstance() && Player.getInstance().getContactSolid() == this) Player.getInstance().translate(velocity)`,
-so standing on an `OscillatingSquare` moves the player with it. The `Player.hasInstance()` guard exists
-so that code exercising `Solid.logic()` without ever having created a `Player` (most solid-only tests)
-doesn't force the real singleton - and the disk/atlas load that comes with it - into existence.
+implementation is just `position.add(velocity)`, so `Solid.velocity` is a **per-frame displacement**,
+not a per-second velocity.
+
+Carrying a rider is not a special case any more. `Solid.logic()` used to translate the player
+directly when it was the player's contact solid; the sweep now runs in the moving edge's own frame
+(see below), which both stops a platform driving through a particle that never moved and produces the
+carry as a consequence of ordinary friction. Keeping the direct translate alongside it would
+double-count, converging a rider to twice the platform's speed.
+
+`PhysicsWorld` copies each solid's `velocity` into the `DX`/`DY` columns of its flattened edge rows,
+and `PhysicsSystem` sweeps the trajectory `(P + de) -> (P + dp)` against the edge's stored (already
+moved) endpoints, so the relative displacement is `dp - de`. Resolution therefore produces a *relative*
+velocity, and the edge's own displacement is added back before the result is stored. For a static edge
+`de` is zero and this is exactly the plain world-frame sweep.
+
+How briskly a rider picks up the platform's speed is now governed by `Solid.DEFAULT_FRICTION`
+(`.005f`), which is low enough that riding feels noticeably slippery; that constant is the knob.

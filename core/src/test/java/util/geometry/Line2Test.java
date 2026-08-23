@@ -79,43 +79,37 @@ class Line2Test {
 
     @Test
     void intersectionToleranceAppliesToTheLineParameter() {
-        // The "line" parameter's fraction, as computed by the source, comes out negated
-        // relative to its true position along that segment (otherIntersection == -s). Here the
-        // true crossing point sits 3% of the way past line.vector1, so the checked value is
-        // -0.03: within the default 0.05 tolerance below zero, but outside a tighter 0.01.
-        Line2 line = new Line2(new Vector2(0, 0), new Vector2(10, 0));
-        Line2 other = new Line2(new Vector2(5, -0.03f), new Vector2(5, 0.97f));
+        // "other" starts 1/32 of its own length past the crossing, so its fraction there is
+        // -0.03125: inside the default 0.05 tolerance below zero, outside a tighter 0.01. Every
+        // intermediate here is a power of two (the determinant is -8), so the boundary case is
+        // decided by the comparison rather than by float rounding.
+        Line2 line = new Line2(new Vector2(0, 0), new Vector2(8, 0));
+        Line2 other = new Line2(new Vector2(5, 0.03125f), new Vector2(5, 1.03125f));
 
         Optional<Vector2> withDefaultTolerance = line.intersection(other);
         assertThat(withDefaultTolerance).isPresent();
         assertThat(withDefaultTolerance.get().x).isCloseTo(5f, within(0.0001f));
         assertThat(withDefaultTolerance.get().y).isCloseTo(0f, within(0.0001f));
 
-        Optional<Vector2> withTightTolerance = line.intersection(other, 0.01f);
-        assertThat(withTightTolerance).isEmpty();
-
-        Optional<Vector2> withExactBoundaryTolerance = line.intersection(other, 0.03f);
-        assertThat(withExactBoundaryTolerance).isPresent();
+        assertThat(line.intersection(other, 0.01f)).isEmpty();
+        assertThat(line.intersection(other, 0.03125f)).isPresent();
     }
 
     @Test
     void intersectionToleranceAlsoAppliesToTheThisParameter() {
-        // "this" (the edge) spans x=[0, 10]; the crossing sits at x=10.3, 3% past its far end.
-        // Applying the same tolerance symmetrically to both parameters means this now qualifies
-        // as a near-boundary graze instead of being rejected outright by a zero-tolerance bound.
-        Line2 line = new Line2(new Vector2(0, 0), new Vector2(10, 0));
-        Line2 other = new Line2(new Vector2(10.3f, -0.03f), new Vector2(10.3f, 0.97f));
+        // "this" (the edge) spans x=[0, 8]; the crossing sits at x=8.25, a fraction of 1.03125
+        // past its far end. Applying the same tolerance symmetrically to both parameters means
+        // this qualifies as a near-boundary graze instead of being rejected outright.
+        Line2 line = new Line2(new Vector2(0, 0), new Vector2(8, 0));
+        Line2 other = new Line2(new Vector2(8.25f, -0.5f), new Vector2(8.25f, 0.5f));
 
         Optional<Vector2> withDefaultTolerance = line.intersection(other);
         assertThat(withDefaultTolerance).isPresent();
-        assertThat(withDefaultTolerance.get().x).isCloseTo(10.3f, within(0.0001f));
+        assertThat(withDefaultTolerance.get().x).isCloseTo(8.25f, within(0.0001f));
         assertThat(withDefaultTolerance.get().y).isCloseTo(0f, within(0.0001f));
 
-        Optional<Vector2> withTightTolerance = line.intersection(other, 0.01f);
-        assertThat(withTightTolerance).isEmpty();
-
-        Optional<Vector2> withJustEnoughTolerance = line.intersection(other, 0.035f);
-        assertThat(withJustEnoughTolerance).isPresent();
+        assertThat(line.intersection(other, 0.01f)).isEmpty();
+        assertThat(line.intersection(other, 0.03125f)).isPresent();
     }
 
     @Test

@@ -32,8 +32,12 @@ public class Menus {
         menus.forEach(AbstractMenu::controls);
     }
 
-    public static void draw(Batch batch, Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
-        menus.forEach(menu -> menu.draw(batch, viewport, shapeRenderer, font));
+    public static void drawShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
+        menus.forEach(menu -> menu.drawShapes(viewport, shapeRenderer, font));
+    }
+
+    public static void drawText(Batch batch, Viewport viewport, BitmapFont font) {
+        menus.forEach(menu -> menu.drawText(batch, viewport, font));
     }
 
     public static <T extends AbstractMenu> void addMenu(T menu) {

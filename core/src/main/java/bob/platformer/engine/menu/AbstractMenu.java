@@ -73,10 +73,20 @@ public abstract class AbstractMenu {
         }
     }
 
-    public void draw(Batch batch, Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
+    // Split in two because a ShapeRenderer and a Batch cannot be interleaved: each one's begin()
+    // binds its own shader and never restores the other's, so anything the Batch has queued flushes
+    // with the shape shader still bound and comes out as untextured white boxes. Main brackets one
+    // shape pass and one batch pass, and every menu contributes to each in turn.
+    public void drawShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
 
         if (Menus.isSelected(this)) {
             drawBackground(shapeRenderer, viewport, font);
+        }
+    }
+
+    public void drawText(Batch batch, Viewport viewport, BitmapFont font) {
+
+        if (Menus.isSelected(this)) {
             drawOptions(batch, viewport, font);
         }
     }
