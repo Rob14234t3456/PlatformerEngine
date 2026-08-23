@@ -1,11 +1,9 @@
 name: CI
 
 on:
-  # Unfiltered so PRs into any integration branch (e.g. feat/groundworks)
-  # are gated, not just PRs into master.
   pull_request:
   push:
-    branches: [master, feat/groundworks]
+    branches: [master]
 
 permissions:
   contents: read
