@@ -5,7 +5,8 @@ import bob.platformer.engine.physics.store.FloatTable;
 import com.badlogic.gdx.utils.IntArray;
 
 /**
- * The particle data table: one row per particle, columns {@code X, Y, VX, VY, RADIUS}.
+ * The particle data table: one row per particle, columns {@code X, Y, VX, VY, RADIUS, BOUNCE,
+ * IMPACT_SPEED}.
  *
  * <p>Alongside the float columns, each row has a parallel contact identity: {@code
  * contactOwnerEntity} and {@code contactIndexInBlock}, both {@code -1} if the particle is airborne.
@@ -29,7 +30,8 @@ public class ParticleTable {
     public static final int COL_VY = 3;
     public static final int COL_RADIUS = 4;
     public static final int COL_BOUNCE = 5;
-    public static final int STRIDE = 6;
+    public static final int COL_IMPACT_SPEED = 6;
+    public static final int STRIDE = 7;
 
     private static final int NO_CONTACT = -1;
 
@@ -92,6 +94,14 @@ public class ParticleTable {
 
     public void setBounce(int row, float bounce) {
         table.set(row, COL_BOUNCE, bounce);
+    }
+
+    public float impactSpeed(int row) {
+        return table.get(row, COL_IMPACT_SPEED);
+    }
+
+    public void setImpactSpeed(int row, float impactSpeed) {
+        table.set(row, COL_IMPACT_SPEED, impactSpeed);
     }
 
     public int contactOwnerEntity(int row) {

@@ -61,6 +61,7 @@ public final class PhysicsSystem {
         NearestHitSearch search = new NearestHitSearch();
 
         float firstFraction = Float.POSITIVE_INFINITY;
+        float maxImpactSpeed = 0f;
         int contactEdge = -1;
         EdgeBlockRef contactBlock = null;
         int collisions = 0;
@@ -73,6 +74,7 @@ public final class PhysicsSystem {
             contactEdge = hit.edge;
             contactBlock = hit.block;
 
+            maxImpactSpeed = Math.max(maxImpactSpeed, sweep.impactSpeed(hit, edges));
             sweep.resolve(hit, edges, particles.bounce(row));
 
             if (!sweep.hasTimeLeft()) {
@@ -90,6 +92,7 @@ public final class PhysicsSystem {
             particles.clearContact(row);
         }
 
+        particles.setImpactSpeed(row, maxImpactSpeed);
         sweep.writeTo(particles, row);
 
         return firstFraction;
