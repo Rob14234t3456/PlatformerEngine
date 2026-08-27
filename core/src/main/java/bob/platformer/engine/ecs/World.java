@@ -71,6 +71,18 @@ public class World {
         return result;
     }
 
+    public IntArray entitiesWithInto(Class<?> type, IntArray out) {
+        out.clear();
+        IntMap<Object> store = stores.get(type);
+        if (store == null) {
+            return out;
+        }
+        for (IntMap.Keys keys = store.keys(); keys.hasNext; ) {
+            out.add(keys.next());
+        }
+        return out;
+    }
+
     public void clear() {
         liveEntities.clear();
         stores.clear();

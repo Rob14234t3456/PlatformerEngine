@@ -99,6 +99,25 @@ Key characteristics of this graph, elaborated in the other docs:
   rider because `PhysicsSystem` sweeps in the edge's own frame and resolves friction there — see
   [physics-and-collision.md](physics-and-collision.md) (Moving platforms).
 
+### Querying the ECS
+
+`World` offers two ways to ask which entities carry a component type:
+
+- **`entitiesWith(type)`** allocates a fresh `IntArray` per call and returns entities in **creation
+  order** (it walks the `liveEntities` list, not the component store). Callers that keep the result,
+  or that depend on the ordering — `Solids.getSolids()`, level save/load, editor indexing — use this
+  form. It is a load-time / occasional-call API; it is not for the render loop.
+- **`entitiesWithInto(type, out)`** clears the caller's `out` buffer, refills it from the component
+  store, and returns that same buffer. It allocates nothing, so a per-frame caller holds one
+  `IntArray` as a field and reuses it every frame. The result always reflects entities added or
+  removed since the last call — there is no cache to go stale.
+
+The borrowed-buffer contract for `entitiesWithInto`: the buffer belongs to the caller, never to
+`World`, and `World` keeps no reference to it. The returned `IntArray` is that same buffer, valid only
+until the caller's next `entitiesWithInto` call reuses it. Iteration order follows `IntMap` key order,
+which is **unspecified** — a caller that needs a defined order (e.g. level file order) must sort the
+buffer itself or keep its own ordered list.
+
 ## Main game loop
 
 `Main` implements libGDX's `ApplicationAdapter` lifecycle. `create()` runs once at startup; `render()` runs
