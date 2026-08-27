@@ -7,21 +7,29 @@
 >
 > **Decisions taken** (see [Decisions](#decisions)): the camera is a `core` object that owns a
 > *target* and writes to the existing viewport's camera, not a replacement for the viewport; damping is
-> exponential and frame-rate independent; the HUD gets its own camera before anything else moves.
-> **Left open:** [camera bounds authoring](#part-5--bounds-and-per-level-framing) and whether the
-> free-look offset survives a player death/teleport.
+> exponential and frame-rate independent; the HUD gets its own camera before anything else moves; the
+> camera's *inputs* live in the ECS while the camera itself does not (see
+> [How this sits in the ECS](#how-this-sits-in-the-ecs)).
+>
+> **Reviewed and settled** — free-look is right mouse button and independent of teleport; the level
+> format refactor is in scope; zone-authored and player zoom coexist behind a per-zone override flag;
+> mouse-wheel zoom is a separate step after keyboard zoom; vertical bias is a variable, per-level and
+> per-zone; the confiner is sized from global config; the screen-shake hook is dropped.
+>
+> Work breakdown: [docs/backlog/camera/](../../backlog/camera/).
 
 ## Contents
 
 - [Motivation](#motivation)
 - [Decisions](#decisions)
+- [How this sits in the ECS](#how-this-sits-in-the-ecs)
 - [Staging](#staging)
 - [Part 0 — Split the HUD off the world camera](#part-0--split-the-hud-off-the-world-camera)
 - [Part 1 — Follow, deadzone and damping](#part-1--follow-deadzone-and-damping)
 - [Part 2 — Zoom](#part-2--zoom)
 - [Part 3 — Free-look](#part-3--free-look)
 - [Part 4 — Platformer-specific behaviours](#part-4--platformer-specific-behaviours)
-- [Part 5 — Bounds and per-level framing](#part-5--bounds-and-per-level-framing)
+- [Part 5 — Level format, bounds and camera zones](#part-5--level-format-bounds-and-camera-zones)
 - [Further suggestions](#further-suggestions)
 - [Interaction with the rest of the engine](#interaction-with-the-rest-of-the-engine)
 - [Remaining open questions](#remaining-open-questions)
@@ -109,16 +117,72 @@ is how you would read the camera's state.
 
 ---
 
+## How this sits in the ECS
+
+The question asked was whether the camera should be *part of the ECS* so that later mechanics — focus
+targets, zoom-to-fit, camera zones — become drop-in for new entity types. The answer is **yes for the
+camera's inputs, no for the camera itself**, and the split is worth stating precisely because getting
+it wrong in either direction is expensive.
+
+[`World`](../../../core/src/main/java/bob/platformer/engine/ecs/World.java) is deliberately a
+*component registry*, not a full ECS: int entity ids, `Map<Class<?>, IntMap<Object>>` stores, an
+`IntArray` of live entities for deterministic ordering, plain-data components, and — its own Javadoc
+says so — **no systems**. There is nowhere to hang an update function; ordering lives in
+`Main.logic()`.
+
+### What belongs in the ECS
+
+**`CameraTarget`** — a plain component any entity can carry:
+
+```java
+public final class CameraTarget {
+    public float weight;
+    public float offsetX;
+    public float offsetY;
+    public boolean active;
+}
+```
+
+The camera resolves its focus point as the weighted centroid of every entity carrying one. Today that
+is exactly one entity (the player) and the centroid degenerates to the player's position, so the
+behaviour of Parts 1–4 is unchanged. But this is precisely the seam that makes the deferred mechanics
+additive rather than a refactor: **focus targets** become "spawn an entity with a `CameraTarget`,
+destroy it when done"; **zoom-to-fit** becomes "compute the bounding box over the same query";
+multiplayer becomes "the second player also has one". None of those touch `PlayerCamera`.
+
+**`CameraZone`** — a component on entities loaded from the level file, carrying a rectangle plus the
+overrides in [Part 5](#part-5--level-format-bounds-and-camera-zones). `world.entitiesWith(CameraZone.class)`
+is the natural containment query, and it means zones are ordinary level entities rather than a
+side-table the camera has to own.
+
+### What does not
+
+`PlayerCamera` itself stays a plain object held by `Main`. There is exactly one of it; there is no
+iteration and no polymorphism to gain; `World` has no system to run it in; and its output has to be
+written onto libGDX's `OrthographicCamera` regardless, which is not a component. Making it an entity
+would add a lookup to every access and buy nothing.
+
+### The cost, stated plainly
+
+`World.entitiesWith` allocates and returns a **fresh `IntArray` on every call**. A per-frame camera
+query would therefore allocate every frame, which is exactly the hot-path rule the rest of the backlog
+holds to. A non-allocating variant (fill a caller-owned `IntArray`) is a prerequisite, not an
+afterthought — it is [camera/part-6/01](../../backlog/camera/part-6/01-non-allocating-query.md), and it
+has no dependencies, so it can be built in parallel with everything else.
+
+---
+
 ## Staging
 
 | Stage | What lands | Why here |
 |---|---|---|
 | **0** | Separate static `hudViewport`; `Menus` draws through it | Every later stage breaks the HUD without this |
 | **1** | `PlayerCamera` with follow + deadzone + exponential damping; debug visualisation | The core feature; everything else modulates it |
-| **2** | Zoom (input, smoothing, clamps), deadzone re-derived per zoom level | Needs a working camera to zoom |
-| **3** | Free-look (hold button + mouse), with a return blend | Needs zoom, because look-radius scales with view size |
-| **4** | Look-ahead, vertical bias, landing settle, snap-on-teleport | Polish that only reads as polish once 1–3 feel right |
-| **5** | Per-level bounds/confiner, authored in the editor | Needs level-format work; independent of 1–4 |
+| **2** | Zoom — keyboard first, then mouse wheel behind an `InputProcessor` | Needs a working camera to zoom |
+| **3** | Free-look (hold RMB + mouse), with a return blend | Needs zoom, because look-radius scales with view size |
+| **4** | Look-ahead, variable vertical bias, landing settle, snap-on-teleport | Polish that only reads as polish once 1–3 feel right |
+| **5** | Level format refactor, global level properties, confiner, camera zones | Needs level-format work; independent of 1–4 |
+| **6** | `CameraTarget`/`CameraZone` ECS integration | Widens the focus point from "the player" to "whatever carries the component" |
 
 ---
 
@@ -149,10 +213,15 @@ The pass count grows because a `ShapeRenderer` and a `SpriteBatch` still cannot 
 constraint that already splits `Menus` into `drawShapes`/`drawText`, documented in
 [architecture.md](../../architecture.md).
 
-**One thing genuinely breaks and must be fixed here:** `DebuggerMenu.bringPlayerToCursor()` and the
-editor's vertex placement unproject through `viewport`, which is correct (they want *world* space), but
-menu *hit-testing* — deciding which option the mouse is over — must unproject through `hudViewport`.
-Any code that conflates the two has to be split. This is the whole reason Part 0 is its own stage.
+**On mouse input.** Menus are navigated by keyboard only —
+[`AbstractMenu`](../../../core/src/main/java/bob/platformer/engine/menu/AbstractMenu.java) reads
+`UP`/`DOWN`/`ENTER` and does no hit-testing — so there is no menu-space unprojection to split. Every
+`viewport.unproject(...)` in the codebase (`DebuggerMenu.bringPlayerToCursor()`,
+`EditorMenu.cursorWorldPosition()`) genuinely wants *world* space and correctly keeps using the world
+viewport. What Part 0 must fix is purely the **drawing** path: `Menus.drawShapes`/`drawText` take a
+`Viewport` parameter already, so the change is confined to which one `Main.draw()` passes them, plus
+`resize()` updating both. If mouse-driven menus ever arrive, they hit-test through `hudViewport` — but
+that is not a change this stage has to make.
 
 ---
 
@@ -231,10 +300,13 @@ rectangle, not HUD.
 
 `OrthographicCamera.zoom` is a divisor on the view size: `zoom = 2` shows twice as much world.
 
-Input: mouse wheel, plus keyboard fallback. libGDX delivers the wheel through `InputProcessor.scrolled`,
-not through the polled `Gdx.input` API that everything in this engine currently uses, so this stage
-brings in the first `InputAdapter` in the codebase. That is a real addition and worth noting; the
-alternative (keyboard-only zoom) avoids it entirely and may be the right Stage-2 scope.
+**Input arrives in two steps, deliberately.** Keyboard zoom lands first, on the polled `Gdx.input` API
+every control in this engine already uses, so the zoom *state machine* — target, stepping, smoothing,
+clamps, deadzone rescale — is built and tested against an input path that needs no new infrastructure.
+The mouse wheel then lands as its own item: libGDX only delivers the wheel through
+`InputProcessor.scrolled`, so it brings the first `InputAdapter` and `InputMultiplexer` into the
+codebase. Splitting them means the structural change is reviewed on its own and the feel work is not
+blocked behind it.
 
 Zoom is **stepped and smoothed**: the wheel changes a *target* zoom by a multiplicative step, and the
 actual zoom damps toward it with the same exponential form. Multiplicative rather than additive so that
@@ -253,8 +325,7 @@ zoomed out.
 
 ## Part 3 — Free-look
 
-Hold a button (proposal: right mouse button, with a keyboard alternative for parity with the existing
-keyboard-only control scheme) and the camera pans toward the cursor.
+Hold **right mouse button** and the camera pans toward the cursor.
 
 ```mermaid
 sequenceDiagram
@@ -287,6 +358,22 @@ Three details that decide whether this feels good:
 camera has not yet been updated — the offset is therefore one frame stale. At 60 Hz over a damped
 offset this is not observable, but it is worth knowing rather than rediscovering.
 
+### The editor already owns the right mouse button
+
+[`EditorMenu.polygonControls()`](../../../core/src/main/java/bob/platformer/engine/menu/levelEditor/EditorMenu.java)
+binds `Input.Buttons.RIGHT` to *discard the in-progress polygon*. Both bindings are correct for their
+context and neither should move, so free-look is **suppressed while an editor tool is active** —
+concretely, while `Menus.isSelected(editorMenu)` and `tool != NONE`. That is a real, testable
+condition, not a note to be careful. A camera that pans while you are trying to discard a polygon, or
+an editor that eats vertices while you are looking around, are both worse than the suppression.
+
+### Free-look is independent of teleport
+
+`snapToTarget()` resets the follow position and **does not touch the look offset**. Teleporting the
+player is a statement about where the player is, not about where the user is looking; zeroing the
+offset would yank the view out from under a deliberate look on every editor teleport. The two pieces
+of state are orthogonal and stay that way.
+
 ---
 
 ## Part 4 — Platformer-specific behaviours
@@ -316,8 +403,9 @@ collisions (bounce resolution flips `vx` in a single frame), so the smoothing is
 `Player.isGrounded()` — which already includes `GROUND_MEMORY_SECONDS` of coyote time, so it does not
 chatter — gates two things:
 
-- **Vertical bias.** Grounded, bias the focus point slightly *above* the player, so more of the space
-  ahead and above is framed than the floor underfoot.
+- **Vertical bias.** Bias the focus point away from the player along Y, so the framing favours the
+  space the level actually uses. **This is a variable, not a constant** — see
+  [Vertical bias is a level property](#vertical-bias-is-a-level-property).
 - **Vertical follow stiffness.** While airborne, soften vertical follow further, or suppress it
   entirely for small hops. A camera that faithfully tracks every jump arc makes the world appear to
   bob. Suppressing it means a normal jump does not move the camera vertically at all, which is what
@@ -327,6 +415,27 @@ The "platform snap" version of this — the camera tracks the last *grounded* Y 
 when the player lands on a new level — is stronger still and is a cheap addition once `isGrounded()` is
 already being read: store `lastGroundedY` on the frame grounding begins, and use it as the vertical
 focus while airborne.
+
+### Vertical bias is a level property
+
+A single global "bias upward" constant is wrong for this engine. An ascending tower section wants the
+camera above the player; a descending shaft or a long drop wants it *below*, so the landing is visible
+before it arrives; a mixed level wants different answers in different rooms. So bias is resolved per
+frame from a three-level cascade, each layer overriding the one above it:
+
+```mermaid
+flowchart LR
+    A["CameraConstants.VERTICAL_BIAS<br/>engine default"] --> B["level global property<br/>verticalBias"]
+    B --> C["CameraZone override<br/>per region"]
+    C --> D["focus point Y"]
+```
+
+The engine default stays a sensible mild upward bias, so a level that says nothing behaves exactly as
+it does today. The level global property is the **first** entry in the new global-properties block
+described in [Part 5](#part-5--level-format-bounds-and-camera-zones) — chosen first deliberately,
+because it is the smallest possible real consumer of that block and therefore proves the format
+without a large feature riding on it. Zone overrides come last and blend on entry rather than
+switching, for the same reason every other transition here is damped.
 
 ### Landing settle
 
@@ -341,27 +450,65 @@ toward the new position produces a long swoop across the level. `PlayerCamera` n
 that skips the damper for one frame, called from those two sites. Cheap, and its absence is immediately
 obvious in use.
 
-### Screen shake hook
-
-Not a Stage-4 requirement, but the pipeline should have the seam: a final additive offset applied
-*after* damping (so the shake is not itself smoothed away), decaying on a timer. Landing impact and
-future hazards are the obvious consumers.
+> **Screen shake is out of scope.** An earlier draft proposed a post-damping additive offset as a seam
+> for impact shake; it has been dropped. The pipeline stage order below still leaves the seam available
+> if it is ever wanted, but nothing is built for it now.
 
 ---
 
-## Part 5 — Bounds and per-level framing
+## Part 5 — Level format, bounds and camera zones
 
-A confiner rectangle per level: the camera clamps so the view never shows outside it. Clamped before
-damping so the camera decelerates into the edge.
+### The level format refactor comes first
 
-This needs somewhere to *store* the rectangle, and the level format is currently `solids.csv` only —
-polygons, nothing else (see [level-format-and-io.md](../../level-format-and-io.md)). So this stage is
-really "the level format grows a non-solid record type", which is why it is sequenced independently of
-1–4 and why the authoring question is left open.
+A level is currently a directory containing exactly one file, `solids.csv`, whose name is hardcoded as
+a string literal in
+[`LevelLoader.loadSolids`](../../../core/src/main/java/bob/platformer/engine/files/LevelLoader.java)
+even though `Paths.SOLIDS_FILENAME` exists for it. There is nowhere to put anything that is not a
+polygon.
 
-An interim version with no format change: derive the bounds from the axis-aligned bounding box of all
-`Solids`. Wrong in general (a level with one stray far-off platform gets useless bounds) but free and
-better than nothing.
+Every remaining item in this part needs somewhere to write a non-solid record, so the format refactor
+lands as its own piece of work with **no camera dependency at all** — which makes it the single most
+parallelisable item in the whole backlog. It grows the level directory a properties file alongside
+`solids.csv`, gives it a loader and a saver, routes both through `Paths` instead of literals, and
+keeps existing levels loading unchanged: a level with no properties file gets engine defaults.
+
+### Global level properties
+
+A flat key/value block per level. **`verticalBias` is the first key**, for the reason given in
+[Part 4](#vertical-bias-is-a-level-property) — it is a small, self-contained, immediately visible
+consumer, so the format is exercised end-to-end by something a designer can actually feel, rather than
+being introduced empty and speculatively.
+
+### The confiner
+
+A rectangle the camera clamps against so the view never shows outside the level. Clamped *before*
+damping, so the camera decelerates into the edge instead of being pinned flat against it.
+
+**Its size comes from global config** — `CameraConstants` supplies sensible defaults, so the confiner
+works on every existing level with no authoring at all. A level's global properties may override the
+size; a level that says nothing gets the default. This deliberately avoids the earlier proposal of an
+editor-authored rectangle as a prerequisite: authoring is a later convenience, not a gate on the
+feature working.
+
+### Camera zones
+
+Rectangular regions that override camera settings while the focus point is inside them, loaded from
+the level file as entities carrying a `CameraZone` component (see
+[How this sits in the ECS](#how-this-sits-in-the-ecs)). A zone may set:
+
+| Field | Effect |
+|---|---|
+| `verticalBias` | Overrides the level global for the duration — a descending shaft biases down, the corridor after it does not |
+| `zoom` | A zone-authored zoom target |
+| `zoomControl` | `OVERRIDE` — the zone's zoom wins and player zoom input is ignored; or `UPHOLD` — the zone sets the base and the player's zoom offset still applies on top |
+
+`zoomControl` is the answer to "does zoom belong to the player or the level": **both, and the zone
+says which**. A boss arena that must frame the whole fight uses `OVERRIDE`; an ordinary room that just
+wants to feel more open uses `UPHOLD` and leaves the player their control. Making it per-zone rather
+than a global mode means the decision is made where the design intent lives.
+
+Entering and leaving a zone **blends** rather than switching — the zone's values become new damper
+targets. A hard switch on a boundary the player can straddle produces visible flicker.
 
 ---
 
@@ -371,9 +518,8 @@ Things worth having eventually, listed with what they cost, not proposed for any
 
 | Mechanic | What it does | Cost |
 |---|---|---|
-| **Focus targets** | Camera temporarily frames a point of interest (a boss, a switch that just opened a door) by adding a weighted target | Needs a target-blending API; the single-target pipeline above does not generalise for free |
-| **Zoom to fit** | Camera zooms out to keep several targets in view — multiplayer, or player + objective | Needs the target list too; zoom becomes derived rather than player-controlled, which conflicts with Part 2 |
-| **Camera regions** | Volumes in the level that override camera settings on entry (a locked-Y corridor, a fixed camera in a boss arena) | The most gameplay value per unit of work here, but wholly gated on Part 5's level-format change |
+| **Focus targets** | Camera temporarily frames a point of interest (a boss, a switch that just opened a door) by adding a weighted target | Nearly free once Part 6 lands: spawn an entity with a `CameraTarget`, destroy it when done. `PlayerCamera` does not change |
+| **Zoom to fit** | Camera zooms out to keep several targets in view — multiplayer, or player + objective | Reuses Part 6's `CameraTarget` query for a bounding box; the open part is that zoom becomes derived, which has to reconcile with `zoomControl` |
 | **Cinematic pan** | Scripted move to a point and back — used for "the door you just opened is over there" | Needs the camera to be suspendable and to report "settled", which the exponential damper cannot do without an epsilon snap |
 | **Anticipatory vertical** | Pan *down* when the player is falling fast, to reveal the landing | A special case of look-ahead applied to `getVy()`; cheap, and the single highest-value item in this table |
 | **Pixel snapping** | Round the final camera position to whole pixels | Only matters if the renderer moves to a pixel-art target; at the current 1-world-unit-per-player scale it is not relevant yet |
@@ -420,19 +566,29 @@ graph TD
 
 ---
 
+## Settled in review
+
+| Question | Decision |
+|---|---|
+| Free-look binding | Right mouse button, suppressed while an editor tool is active — see [Part 3](#the-editor-already-owns-the-right-mouse-button) |
+| Free-look vs. teleport | Independent; `snapToTarget()` leaves the look offset alone |
+| Bounds authoring | Level format refactor is in scope; confiner size from global config with defaults |
+| Zoom ownership | Both, with a per-zone `zoomControl` of `OVERRIDE` or `UPHOLD` |
+| `InputProcessor` for the wheel | Keyboard zoom first as its own item, mouse wheel as a separate one |
+| Vertical bias | Variable: engine default → level global property → zone override |
+| Screen shake | Dropped |
+| ECS | Inputs (`CameraTarget`, `CameraZone`) are components; the camera is not an entity |
+
 ## Remaining open questions
 
-1. **Free-look button binding.** Right mouse button is conventional but this engine is keyboard-only
-   today and the level editor already owns mouse buttons. Needs a decision about whether free-look is
-   suppressed while the editor is open, or bound to something else entirely.
-2. **Does the free-look offset survive a teleport?** `snapToTarget()` clearly resets follow. Whether it
-   also zeroes the look offset is a feel question, not a correctness one.
-3. **Camera bounds authoring** — see [Part 5](#part-5--bounds-and-per-level-framing). Editor tool plus a
-   level-format record, or derived from solids, or deferred entirely.
-4. **Does zoom belong to the player or to the level?** Player-controlled zoom is a debug/editor
-   affordance; a shipped platformer usually fixes it per region. Both can coexist (level sets the
-   target, player offsets it), but that is a third input to the zoom damper and should be decided
-   before Part 2 is built rather than retrofitted.
-5. **Whether Stage 2 is worth an `InputProcessor`.** Introducing libGDX's event-driven input path for
-   the scroll wheel alone is the largest structural change in this document. Keyboard-only zoom in
-   Stage 2, with the wheel deferred, is a defensible smaller step.
+1. **The level properties file format.** A properties refactor is agreed; whether the block is
+   `properties.csv` in the existing key-value-per-line spirit of `solids.csv`, or JSON via libGDX's
+   `Json`, is left to the item that builds it. The constraint that matters is that a level with no
+   properties file must still load.
+2. **Zone shape.** Rectangles are assumed throughout. Convex polygons would reuse `Polygon2` and the
+   editor's existing polygon tool, at the cost of a per-frame point-in-polygon test instead of four
+   comparisons. Not decided; rectangles are the safe default and the containment query is small enough
+   to swap.
+3. **Zoom-to-fit vs. `zoomControl`.** If zoom ever becomes derived from a target bounding box, it is a
+   third writer to the zoom damper alongside the player and the zone. Out of scope here, but the
+   reconciliation is not obvious and should not be discovered by accident.
