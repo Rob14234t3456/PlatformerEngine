@@ -72,9 +72,7 @@ flowchart TD
   validation runs per frame. See
   [Where validation runs](../ideas/curve-solids/proposal.md#where-validation-runs).
 - **Docs.** An item that changes documented behaviour updates the matching file under `docs/`
-  in the same change. `docs/README.md`'s `ideas/` row currently points at the pre-move path
-  `ideas/curve-solids.md` and should be corrected to `ideas/curve-solids/proposal.md` by whoever
-  picks up the first item.
+  in the same change. See [docs/CLAUDE.md](../CLAUDE.md) for the house formats.
 - **Bug references.** `LE1`–`LE10` are the editor findings in
   [Existing editor bugs](../ideas/curve-solids/proposal.md#existing-editor-bugs). `#n` refers to
   [docs/code-review-report.md](../code-review-report.md).

@@ -1,3 +1,5 @@
+apply plugin: 'jacoco'
+
 [compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
 eclipse.project.name = appName + '-core'
 
@@ -32,4 +34,49 @@ test {
   useJUnitPlatform()
   workingDir = layout.buildDirectory.dir("testRun").get().asFile
   doFirst { workingDir.mkdirs() }
+  finalizedBy jacocoTestReport
 }
+
+jacocoTestReport {
+  dependsOn test
+  reports {
+    xml.required = true
+    html.required = true
+  }
+}
+
+// Main is the libGDX ApplicationAdapter render loop - it wires the singletons together and
+// delegates, so there is nothing to assert that a unit test could reach without a real GL context.
+def coverageExclusions = ['bob/platformer/engine/Main.class']
+
+jacocoTestCoverageVerification {
+  violationRules {
+    rule {
+      limit {
+        counter = 'LINE'
+        value = 'COVEREDRATIO'
+        minimum = 0.90
+      }
+      limit {
+        counter = 'BRANCH'
+        value = 'COVEREDRATIO'
+        minimum = 0.85
+      }
+    }
+  }
+  afterEvaluate {
+    classDirectories.setFrom(files(classDirectories.files.collect {
+      fileTree(dir: it, exclude: coverageExclusions)
+    }))
+  }
+}
+
+jacocoTestReport {
+  afterEvaluate {
+    classDirectories.setFrom(files(classDirectories.files.collect {
+      fileTree(dir: it, exclude: coverageExclusions)
+    }))
+  }
+}
+
+check.dependsOn jacocoTestCoverageVerification
