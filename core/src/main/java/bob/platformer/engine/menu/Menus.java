@@ -24,6 +24,10 @@ public class Menus {
         return selectedMenu == menu;
     }
 
+    public static boolean isAnySelected() {
+        return selectedMenu != null;
+    }
+
     public static void controls() {
         if (Gdx.input.isKeyJustPressed(CONTROL_CLOSE_MENU)) {
             selectedMenu = null;

@@ -81,6 +81,10 @@ public class PlayerCamera {
         setZoomTarget(value);
     }
 
+    public void resetZoom() {
+        setZoomTarget(DEFAULT_ZOOM);
+    }
+
     public void setZoomTarget(float value) {
         zoomTarget = MathUtils.clamp(value, MIN_ZOOM, MAX_ZOOM);
     }

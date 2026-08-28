@@ -172,6 +172,7 @@ sequenceDiagram
         Main->>Main: input()
         Main->>Player: player.controls()
         Main->>Menus: Menus.controls()
+        Main->>CameraInput: cameraInput.input()
         Main->>Main: logic()
         Main->>Solids: Solids.logic()
         Main->>PhysicsWorld: syncSolids(Solids.getSolids())

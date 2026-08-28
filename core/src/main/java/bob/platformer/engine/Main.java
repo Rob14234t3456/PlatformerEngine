@@ -1,5 +1,6 @@
 package bob.platformer.engine;
 
+import bob.platformer.engine.camera.CameraInput;
 import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.menu.Menus;
 import bob.platformer.engine.menu.debug.DebuggerMenu;
@@ -31,6 +32,7 @@ public class Main extends ApplicationAdapter {
     private Viewport viewport;
     private Viewport hudViewport;
     private PlayerCamera playerCamera;
+    private CameraInput cameraInput;
 
     private Player player;
 
@@ -48,6 +50,7 @@ public class Main extends ApplicationAdapter {
         viewport = new ExtendViewport(12, 8);
         hudViewport = new ExtendViewport(12, 8);
         playerCamera = new PlayerCamera(viewport);
+        cameraInput = new CameraInput(playerCamera);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -95,6 +98,7 @@ public class Main extends ApplicationAdapter {
     private void input () {
         player.controls();
         Menus.controls();
+        cameraInput.input();
     }
 
     private void logic() {
