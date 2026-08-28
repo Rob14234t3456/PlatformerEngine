@@ -53,7 +53,7 @@ class VerticalBiasPropertyTest extends AcceptanceTest {
     }
 
     @Test
-    void aLevelWithoutAPropertiesFileUsesTheEnumDefault() {
+    void aLevelWithoutAPropertiesFileUsesTheClassConstantDefault() {
         LevelLoader.loadLevel(level("no-properties", null));
         Player player = groundedPlayerAt(12f, 12f);
         playerCamera.snapToTarget();
@@ -100,7 +100,7 @@ class VerticalBiasPropertyTest extends AcceptanceTest {
     }
 
     @Test
-    void theFocusComputationReadsTheBiasThroughTheSeamNotTheEnum() {
+    void theFocusComputationReadsTheBiasThroughTheSeamNotTheConstant() {
         LevelLoader.loadLevel(level("seam", "{ \"verticalBias\": 3 }"));
         groundedPlayerAt(12f, 12f);
 
