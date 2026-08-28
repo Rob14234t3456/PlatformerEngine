@@ -19,13 +19,12 @@ Folders map onto the proposal's parts, which here line up one-to-one with its
 
 ## Running this in parallel
 
-The graph below is deliberately wide. **Six items have no dependencies at all** and can start
+The graph below is deliberately wide. **Five items have no dependencies at all** and can start
 immediately and simultaneously:
 
 | Item | Why it is free-standing |
 |---|---|
 | [part-0/01](part-0/01-hud-viewport.md) | Touches only `Main` and the `Viewport` argument `Menus` already takes |
-| [part-1/01](part-1/01-camera-constants.md) | A new enum with no callers yet |
 | [part-1/02](part-1/02-damping-utility.md) | Pure math, no libGDX types beyond `Vector2` |
 | [part-1/03](part-1/03-deadzone.md) | Pure math value type |
 | [part-5/01](part-5/01-level-properties-format.md) | File I/O only; no camera code involved |
@@ -43,7 +42,6 @@ flowchart TD
         H["01 hudViewport"]
     end
     subgraph P1["part-1 — core camera"]
-        A["01 CameraConstants"]
         B["02 damping utility"]
         C["03 Deadzone"]
         D["04 PlayerCamera wiring"]
@@ -81,7 +79,6 @@ flowchart TD
         AA["03 camera reads targets"]
     end
     H --> D
-    A --> D
     B --> D
     C --> D
     D --> E
@@ -100,7 +97,6 @@ flowchart TD
     P --> Q
     S --> T
     P --> T
-    A --> U
     D --> U
     S --> V
     Y --> V
@@ -129,6 +125,26 @@ flowchart TD
 - **Hot path.** Nothing added to the per-frame camera update allocates. In particular
   `World.entitiesWith` allocates an `IntArray` per call and must not be used per frame until
   [part-6/01](part-6/01-non-allocating-query.md) lands.
+- **Constants.** There is deliberately no shared camera constants class. The shared constants enum
+  this backlog was originally written against has been removed; the house style is now that every
+  tunable lives as a `private static final float` on the single class that uses it, promoted to
+  `public static final float` only where another class genuinely has to read it across a boundary.
+  `PhysicsSystem.GRAVITY` and `Solid.DEFAULT_FRICTION` are the precedent. Each item declares the
+  constants it introduces, on the class it introduces; the table below is the full map for this
+  feature. A value needed only by a test stays private — assert the behaviour, don't widen the field.
+
+  | Owning class (item that creates it) | Constants | Visibility |
+  |---|---|---|
+  | `Deadzone` (part-1/03) | `HALF_WIDTH = 1.2f`, `HALF_HEIGHT = .9f` | `public` — read by part-2/03 |
+  | `PlayerCamera` (part-1/04) | `FOLLOW_STIFFNESS = 6f`, `VERTICAL_BIAS = .75f` | `VERTICAL_BIAS` `public` — read by part-5; `FOLLOW_STIFFNESS` `private` |
+  | `PlayerCamera` zoom state (part-2/01) | `DEFAULT_ZOOM = 1f`, `MIN_ZOOM = .5f`, `MAX_ZOOM = 2.5f`, `ZOOM_STEP = 1.25f`, `ZOOM_STIFFNESS = 8f` | `private` |
+  | look-offset / free-look (part-3/01) | `MAX_OFFSET = 4f`, `SENSITIVITY = 1f`, `LOOK_STIFFNESS = 10f` | `private` |
+  | smoothed-velocity (part-4/01) | `VELOCITY_SMOOTHING = 4f` | `private` |
+  | look-ahead (part-4/02) | `LOOK_AHEAD_DISTANCE = 2f`, `LOOK_AHEAD_SPEED_REFERENCE = 8f`, `LOOK_AHEAD_STIFFNESS = 3f` | `private` (part-4/05 reuses `LOOK_AHEAD_STIFFNESS` as a sibling on the same class) |
+  | vertical rules (part-4/03) | `AIRBORNE_DEADZONE_SCALE` (literal, hand-derived — see item) | `private` |
+  | landing-settle (part-4/04) | `LANDING_SETTLE_STIFFNESS = 12f`, `SETTLE_DECAY` | `private` |
+  | fall-pan (part-4/05) | `FALL_PAN_SPEED_THRESHOLD = 10f`, `FALL_PAN_EXTRA_BIAS = 1.5f` | `private` |
+  | confiner (part-5/03) | `CONFINER_WIDTH = 40f`, `CONFINER_HEIGHT = 24f` | `private` |
 - **Comments.** Follow the house style already visible in `AbstractMenu` and `EditorMenu`: comments
   explain *why* a non-obvious choice was made, never what the line does.
 - **Docs.** An item that changes documented behaviour updates the matching file under `docs/` in the

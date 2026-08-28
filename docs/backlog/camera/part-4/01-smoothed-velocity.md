@@ -22,6 +22,7 @@ part-4 items need it, so it is worth extracting first.
 ### In scope
 
 - A `smoothedVelocity` `Vector2` on `PlayerCamera`, damped toward the player's live velocity.
+- `private static final float VELOCITY_SMOOTHING = 4f` on `PlayerCamera` — read only here.
 - Updating it once per frame at the top of `update(delta)`.
 - An accessor so [05](05-anticipatory-fall-pan.md) can read the smoothed vertical component.
 
@@ -55,7 +56,7 @@ if (Player.hasInstance()) {
     rawVelocity.set(Player.getVx(), Player.getVy());
     Damping.towards(
             smoothedVelocity, rawVelocity,
-            CameraConstants.VELOCITY_SMOOTHING.getValue(), delta);
+            VELOCITY_SMOOTHING, delta);
 }
 ```
 

@@ -23,10 +23,14 @@ dependencies.
 
 - A `Deadzone` class in `bob.platformer.engine.camera` holding mutable half-extents.
 - `contains(...)` and the target-solving method.
+- The default half-extent constants this class owns: `public static final float HALF_WIDTH = 1.2f`
+  and `public static final float HALF_HEIGHT = .9f`. They are `public` because
+  [part-2/03](../part-2/03-deadzone-scales-with-zoom.md) reads them to rescale the box with zoom.
 
 ### Out of scope
 
-- Reading `CameraConstants`. The caller supplies the half-extents; that keeps this class trivially
+- A live per-frame link between these constants and the instance fields. `HALF_WIDTH` / `HALF_HEIGHT`
+  are just the starting values the caller seeds the box with; that keeps this class trivially
   testable and lets [part-2/03](../part-2/03-deadzone-scales-with-zoom.md) rescale it without this
   class knowing zoom exists.
 - Drawing the deadzone. That is the debug overlay in [06](06-debug-readout.md).

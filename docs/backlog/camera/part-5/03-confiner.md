@@ -1,7 +1,7 @@
 # C5-03 — Confiner: clamp the camera to level bounds
 
 **Stage:** 5 · **Blocks:** nothing ·
-**Depends on:** [part-1/01](../part-1/01-camera-constants.md), [part-1/04](../part-1/04-player-camera-wiring.md)
+**Depends on:** [part-1/04](../part-1/04-player-camera-wiring.md)
 
 ## Context
 
@@ -15,15 +15,18 @@ until doing so would push the view past the rectangle's edge, at which point tha
 pipeline as a no-op. This item gives it a body, which is why the item is small despite being a visible
 feature.
 
-The user's requirement: the confiner rectangle's size is global configuration with sensible defaults —
-`CONFINER_WIDTH` and `CONFINER_HEIGHT` in `CameraConstants`, already present since
-[part-1/01](../part-1/01-camera-constants.md).
+The user's requirement: the confiner rectangle's size is global configuration with sensible defaults.
+`CONFINER_WIDTH = 40f` and `CONFINER_HEIGHT = 24f` are `private static final float` on the confiner
+class this item introduces — there is no shared constants class, and nothing outside the confiner
+needs to read them.
 
 ## Scope
 
 ### In scope
 
-- Implementing `clampToBounds` against a rectangle sized from `CameraConstants`.
+- Implementing `clampToBounds` against a rectangle sized from the confiner's own constants.
+- The two constants this item owns, `private static final float` on the confiner class, read nowhere
+  else: `CONFINER_WIDTH = 40f` and `CONFINER_HEIGHT = 24f`.
 - Correctly accounting for the current zoom and the viewport's world size when computing the clamp.
 - The degenerate case where the visible area is *larger* than the confiner on an axis.
 

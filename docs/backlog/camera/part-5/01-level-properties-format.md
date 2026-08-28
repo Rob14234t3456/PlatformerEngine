@@ -67,7 +67,7 @@ The implementer may overrule this if they find a concrete reason, but should rec
 
 ```java
 public class LevelProperties {
-    public float verticalBias = CameraConstants.VERTICAL_BIAS.getValue();
+    public float verticalBias = PlayerCamera.VERTICAL_BIAS;
 }
 ```
 

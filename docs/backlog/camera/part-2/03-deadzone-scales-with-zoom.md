@@ -19,7 +19,7 @@ extents with the live zoom.
 
 ### In scope
 
-- Recomputing `deadzone.halfWidth` / `halfHeight` from `CameraConstants` and the live zoom each frame.
+- Recomputing `deadzone.halfWidth` / `halfHeight` from `Deadzone`'s half-extent constants and the live zoom each frame.
 
 ### Out of scope
 
@@ -30,7 +30,7 @@ extents with the live zoom.
 ## Definition of done
 
 - `PlayerCamera.update` sets the deadzone extents from
-  `DEADZONE_HALF_WIDTH * zoom` and `DEADZONE_HALF_HEIGHT * zoom`, using the **live** zoom for this
+  `Deadzone.HALF_WIDTH * zoom` and `Deadzone.HALF_HEIGHT * zoom`, using the **live** zoom for this
   frame — i.e. after the zoom damper has run, per the ordering fixed in [01](01-zoom-state.md).
 - `PlayerCameraZoomTest` pins:
   - At `zoom == 1` the extents equal the constants exactly, so existing part-1 behaviour is unchanged.
@@ -47,8 +47,8 @@ extents with the live zoom.
 
 ```java
 float zoom = camera.zoom;
-deadzone.halfWidth = CameraConstants.DEADZONE_HALF_WIDTH.getValue() * zoom;
-deadzone.halfHeight = CameraConstants.DEADZONE_HALF_HEIGHT.getValue() * zoom;
+deadzone.halfWidth = Deadzone.HALF_WIDTH * zoom;
+deadzone.halfHeight = Deadzone.HALF_HEIGHT * zoom;
 ```
 
 Scale by the camera's `zoom` rather than by `viewport.getWorldWidth()`. `ExtendViewport` grows its

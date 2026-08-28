@@ -25,7 +25,7 @@ already has a row pattern for read-only values (`MenuOption` with `this::doNothi
 
 ### Out of scope
 
-- Editing constants at runtime from the menu. Tempting, but it means every `CameraConstants` value
+- Editing constants at runtime from the menu. Tempting, but it means every camera constant
   becomes mutable state, which is a much larger change than this item.
 - Drawing the confiner or camera zones. Those come with
   [part-5/03](../part-5/03-confiner.md) and [part-5/06](../part-5/06-zone-editor-tool.md), which own

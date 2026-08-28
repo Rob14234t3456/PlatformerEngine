@@ -19,6 +19,9 @@ no new smoothing logic of its own.
 ### In scope
 
 - `zoomTarget` state on `PlayerCamera`, clamped to `[MIN_ZOOM, MAX_ZOOM]`.
+- The zoom constants, declared `private static final float` on `PlayerCamera` (they are read only
+  here): `DEFAULT_ZOOM = 1f`, `MIN_ZOOM = .5f`, `MAX_ZOOM = 2.5f`, `ZOOM_STEP = 1.25f`,
+  `ZOOM_STIFFNESS = 8f`.
 - Multiplicative stepping (`stepZoom(int steps)`) and direct setting (`setZoomTarget(float)`).
 - Per-frame smoothing of the live `camera.zoom` toward the target, written into the existing update
   pipeline.
@@ -52,13 +55,13 @@ no new smoothing logic of its own.
 
 ```java
 public void stepZoom(int steps) {
-    float factor = (float) Math.pow(CameraConstants.ZOOM_STEP.getValue(), steps);
+    float factor = (float) Math.pow(ZOOM_STEP, steps);
     setZoomTarget(zoomTarget * factor);
 }
 
 public void setZoomTarget(float value) {
     zoomTarget = MathUtils.clamp(
-            value, CameraConstants.MIN_ZOOM.getValue(), CameraConstants.MAX_ZOOM.getValue());
+            value, MIN_ZOOM, MAX_ZOOM);
 }
 ```
 
@@ -79,7 +82,7 @@ Zoom is damped **first**, before the focus and deadzone work:
 
 ```java
 OrthographicCamera camera = (OrthographicCamera) viewport.getCamera();
-camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS.getValue(), delta);
+camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
 ```
 
 Before, not after, because [03](03-deadzone-scales-with-zoom.md) derives the deadzone extents from the

@@ -20,6 +20,11 @@ from [01](01-smoothed-velocity.md).
 - A horizontal look-ahead offset, proportional to smoothed horizontal speed, capped at
   `LOOK_AHEAD_DISTANCE`.
 - Damping the offset with `LOOK_AHEAD_STIFFNESS`.
+- The three constants this item owns, `private static final float` on `PlayerCamera`:
+  `LOOK_AHEAD_DISTANCE = 2f`, `LOOK_AHEAD_SPEED_REFERENCE = 8f`, `LOOK_AHEAD_STIFFNESS = 3f`. The
+  prefix stays on all three because this class also holds a distance and a reference speed and the
+  bare names would be ambiguous. [05](05-anticipatory-fall-pan.md) reuses `LOOK_AHEAD_STIFFNESS` as a
+  sibling constant on the same class.
 
 ### Out of scope
 
@@ -48,10 +53,10 @@ from [01](01-smoothed-velocity.md).
 
 ```java
 float speedRatio = MathUtils.clamp(
-        smoothedVelocity.x / CameraConstants.LOOK_AHEAD_SPEED_REFERENCE.getValue(), -1f, 1f);
-lookAheadTarget = speedRatio * CameraConstants.LOOK_AHEAD_DISTANCE.getValue();
+        smoothedVelocity.x / LOOK_AHEAD_SPEED_REFERENCE, -1f, 1f);
+lookAheadTarget = speedRatio * LOOK_AHEAD_DISTANCE;
 lookAhead = Damping.towards(
-        lookAhead, lookAheadTarget, CameraConstants.LOOK_AHEAD_STIFFNESS.getValue(), delta);
+        lookAhead, lookAheadTarget, LOOK_AHEAD_STIFFNESS, delta);
 ```
 
 Two layers of smoothing are at work — the velocity is smoothed, and then the offset derived from it is
@@ -72,7 +77,7 @@ Look-ahead is added to the focus point alongside the free-look offset from
 Focus → + bias → + lookAhead → + lookOffset → deadzone → clamp → damp.
 
 The two offsets compose additively and both are capped, so the worst case is
-`LOOK_AHEAD_DISTANCE + FREE_LOOK_MAX_OFFSET` from the player — well inside what the confiner will
+`LOOK_AHEAD_DISTANCE + MAX_OFFSET` from the player — well inside what the confiner will
 allow. There is no need to co-ordinate them.
 
 Look-ahead interacts with the deadzone in a way worth understanding: at a steady run the offset is

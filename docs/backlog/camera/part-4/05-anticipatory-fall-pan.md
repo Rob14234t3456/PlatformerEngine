@@ -21,6 +21,9 @@ the player into the drop instead of trailing them.
 
 - Detecting a sustained downward velocity past `FALL_PAN_SPEED_THRESHOLD`, from the smoothed velocity.
 - Shifting the focus point down by up to `FALL_PAN_EXTRA_BIAS`, ramped in and out smoothly.
+- The two constants this item owns, `private static final float` on `PlayerCamera`:
+  `FALL_PAN_SPEED_THRESHOLD = 10f` and `FALL_PAN_EXTRA_BIAS = 1.5f`. The ramp reuses
+  `LOOK_AHEAD_STIFFNESS`, already declared on `PlayerCamera` by [02](02-look-ahead.md).
 
 ### Out of scope
 
@@ -52,13 +55,13 @@ the player into the drop instead of trailing them.
 ```java
 float fallSpeed = -smoothedVelocity.y;
 float fallRatio = MathUtils.clamp(
-        (fallSpeed - CameraConstants.FALL_PAN_SPEED_THRESHOLD.getValue())
-                / CameraConstants.FALL_PAN_SPEED_THRESHOLD.getValue(),
+        (fallSpeed - FALL_PAN_SPEED_THRESHOLD)
+                / FALL_PAN_SPEED_THRESHOLD,
         0f, 1f);
 fallPan = Damping.towards(
         fallPan,
-        fallRatio * CameraConstants.FALL_PAN_EXTRA_BIAS.getValue(),
-        CameraConstants.LOOK_AHEAD_STIFFNESS.getValue(),
+        fallRatio * FALL_PAN_EXTRA_BIAS,
+        LOOK_AHEAD_STIFFNESS,
         delta);
 ```
 

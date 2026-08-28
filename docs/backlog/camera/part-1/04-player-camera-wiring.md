@@ -4,13 +4,14 @@
 [part-2/01](../part-2/01-zoom-state.md), [part-4/01](../part-4/01-smoothed-velocity.md),
 [part-4/03](../part-4/03-vertical-rules.md), [part-5/03](../part-5/03-confiner.md),
 [part-6/03](../part-6/03-camera-reads-targets.md) ·
-**Depends on:** [part-0/01](../part-0/01-hud-viewport.md), [01](01-camera-constants.md),
-[02](02-damping-utility.md), [03](03-deadzone.md)
+**Depends on:** [part-0/01](../part-0/01-hud-viewport.md), [02](02-damping-utility.md),
+[03](03-deadzone.md)
 
 ## Context
 
-This is the item that makes the camera exist. The three preceding items are deliberately
-dependency-free building blocks; this one assembles them and puts the result in the game loop.
+This is the item that makes the camera exist. The two preceding part-1 items and the HUD split are
+deliberately dependency-free building blocks; this one assembles them and puts the result in the game
+loop.
 
 It is the widest fan-out node in the backlog — six later items wait on it — so it should be kept as
 small as it can be while still producing a camera that visibly follows the player. Every behaviour
@@ -21,6 +22,10 @@ that can be deferred is deferred.
 ### In scope
 
 - A `PlayerCamera` class in `bob.platformer.engine.camera` owning the world `Viewport`.
+- The two constants this class owns: `private static final float FOLLOW_STIFFNESS = 6f` and
+  `public static final float VERTICAL_BIAS = .75f`. `VERTICAL_BIAS` is `public` because
+  [part-5/01](../part-5/01-level-properties-format.md) seeds a level-property default from it;
+  `FOLLOW_STIFFNESS` is only read here and stays private.
 - The focus → deadzone → damp → write pipeline, with the extension points later parts plug into left
   as no-ops or obvious seams.
 - `Main` constructing it and calling `update(delta)` in `logic()`.
@@ -32,7 +37,7 @@ that can be deferred is deferred.
   ([part-6](../part-6/)).
 - `snapToTarget` — that is [05](05-snap-to-target.md), immediately after.
 - Any debug drawing — [06](06-debug-readout.md).
-- The constant vertical bias is applied here, from `CameraConstants.VERTICAL_BIAS`, because leaving it
+- The constant vertical bias is applied here, from `VERTICAL_BIAS`, because leaving it
   out would make the initial camera feel obviously wrong and invite a "fix" in the wrong place. It
   becomes a level property in [part-5/02](../part-5/02-vertical-bias-property.md).
 
@@ -76,7 +81,7 @@ public class PlayerCamera {
         clampToBounds(target);
         Camera camera = viewport.getCamera();
         Vector2 next = Damping.towards(
-                position(), target, CameraConstants.FOLLOW_STIFFNESS.getValue(), delta);
+                position(), target, FOLLOW_STIFFNESS, delta);
         camera.position.set(next.x, next.y, 0f);
         camera.update();
     }

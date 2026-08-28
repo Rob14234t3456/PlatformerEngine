@@ -27,6 +27,9 @@ This item introduces the grounded/airborne split and the vertical bias that
   the level above is visible.
 - Using `Player.isGrounded()` — which already includes `GROUND_MEMORY_SECONDS` coyote time — as the
   grounded test.
+- The one constant this item owns, `private static final float` on `PlayerCamera`:
+  `AIRBORNE_DEADZONE_SCALE`. See the note below on how it is sized. `VERTICAL_BIAS` itself is declared
+  by [part-1/04](../part-1/04-player-camera-wiring.md); this item only applies it.
 
 ### Out of scope
 
@@ -41,7 +44,7 @@ This item introduces the grounded/airborne split and the vertical bias that
   airborne factor so that a normal jump stays inside it.
 - `VERTICAL_BIAS` shifts the focus point **up** by that many world units, placing the player below
   the screen centre.
-- Reading the bias goes through a single accessor, not the enum directly, so
+- Reading the bias goes through a single accessor, not the constant directly, so
   [part-5/02](../part-5/02-vertical-bias-property.md) has one place to override.
 - `VerticalFollowTest` pins:
   - A grounded player walking up a staircase of solids is followed vertically.
@@ -60,18 +63,20 @@ This item introduces the grounded/airborne split and the vertical bias that
 
 ```java
 float verticalScale = Player.isGrounded() ? 1f : AIRBORNE_DEADZONE_SCALE;
-deadzone.halfHeight = CameraConstants.DEADZONE_HALF_HEIGHT.getValue() * zoom * verticalScale;
+deadzone.halfHeight = Deadzone.HALF_HEIGHT * zoom * verticalScale;
 ```
 
 This composes with [part-2/03](../part-2/03-deadzone-scales-with-zoom.md)'s zoom scaling by
 multiplication, so the two items do not conflict — whichever lands second just adds its factor. If
 both are present, apply zoom first and the airborne scale second, as written above.
 
-`AIRBORNE_DEADZONE_SCALE` belongs in `CameraConstants` and is added by this item. Size it against the
-player's actual jump height rather than picking a round number: it needs to be tall enough that the
-apex of a full jump stays inside the box. Derive that from `PhysicsConstants` at tuning time and write
-the resulting value in, rather than computing it at runtime — the camera should not depend on the
-physics tuning constants.
+`AIRBORNE_DEADZONE_SCALE` is a `private static final float` on `PlayerCamera`, introduced by this item —
+there is no shared constants class to hold it. Size it against the player's actual jump height rather
+than picking a round number: it needs to be tall enough that the apex of a full jump stays inside the
+box. That height follows from `PhysicsSystem.GRAVITY` and the jump impulse, but `GRAVITY` is `private`
+to `PhysicsSystem`, and widening its visibility just to feed a camera tuning aid is the wrong trade. Do
+the arithmetic by hand at tuning time and write the resulting scale in as a literal; the camera should
+not read the physics tuning constants at runtime anyway.
 
 Note that the *enlarged* box means the camera holds still during a jump but does not fight a fall:
 a fall exceeding the box height is followed normally, which is exactly the asymmetry wanted.
@@ -86,7 +91,7 @@ switch the camera into airborne mode and re-freeze its vertical tracking mid-str
 
 ```java
 protected float verticalBias() {
-    return CameraConstants.VERTICAL_BIAS.getValue();
+    return VERTICAL_BIAS;
 }
 ```
 

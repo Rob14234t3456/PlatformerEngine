@@ -95,11 +95,16 @@ about 63% of the remaining gap in 125 ms, identically at any frame rate.
 invisible for framing but matters if anything ever wants to ask "is the camera settled" (a cutscene, a
 zoom-to-fit). The answer is a small epsilon snap, not a different integrator.
 
-### Tunables live in a `CameraConstants` enum
+### Tunables are class-owned static constants
 
-Mirroring [`PhysicsConstants`](../../../core/src/main/java/bob/platformer/engine/PhysicsConstants.java)
-exactly — a Lombok `@Getter @AllArgsConstructor` enum of named floats. It is the existing house pattern
-for "numbers a designer will want to change", and it keeps the tuning surface enumerable in one screen.
+Each tunable is a `private static final float` on the one class that uses it, promoted to
+`public static final float` only where another class genuinely has to read it across a boundary. This
+is the house pattern the engine settled on after retiring its old shared constants enum:
+[`PhysicsSystem.GRAVITY`](../../../core/src/main/java/bob/platformer/engine/physics/PhysicsSystem.java)
+and `Solid.DEFAULT_FRICTION` are the precedent. There is deliberately no shared camera-constants class — the
+tuning surface is discoverable from the class that owns each behaviour, and the backlog's
+[Conventions](../../backlog/camera/README.md#conventions-for-every-item) section carries the full
+ownership map.
 
 ### The deadzone is in world units, not screen fractions
 
@@ -425,7 +430,7 @@ frame from a three-level cascade, each layer overriding the one above it:
 
 ```mermaid
 flowchart LR
-    A["CameraConstants.VERTICAL_BIAS<br/>engine default"] --> B["level global property<br/>verticalBias"]
+    A["PlayerCamera.VERTICAL_BIAS<br/>engine default"] --> B["level global property<br/>verticalBias"]
     B --> C["CameraZone override<br/>per region"]
     C --> D["focus point Y"]
 ```
@@ -484,7 +489,7 @@ being introduced empty and speculatively.
 A rectangle the camera clamps against so the view never shows outside the level. Clamped *before*
 damping, so the camera decelerates into the edge instead of being pinned flat against it.
 
-**Its size comes from global config** — `CameraConstants` supplies sensible defaults, so the confiner
+**Its size comes from global config** — the confiner class carries sensible defaults, so the confiner
 works on every existing level with no authoring at all. A level's global properties may override the
 size; a level that says nothing gets the default. This deliberately avoids the earlier proposal of an
 editor-authored rectangle as a prerequisite: authoring is a later convenience, not a gate on the
@@ -542,7 +547,7 @@ graph TD
     Draw --> HUD["hudViewport — Menus"]
 
     PC2 -->|reads| Player["Player: getX/getY/getVx/getVy/isGrounded"]
-    PC2 -->|reads| CC["CameraConstants"]
+    PC2 -->|reads| CC["class-owned camera constants"]
 ```
 
 - **Update order is load-bearing.** `playerCamera.update(delta)` must run *after*

@@ -22,6 +22,8 @@ being bound to a mouse button whose behaviour is awkward to simulate.
 ### In scope
 
 - A `lookOffset` `Vector2` on `PlayerCamera`, applied to the focus point.
+- The free-look constants, `private static final float` on `PlayerCamera` (nothing outside reads
+  them): `MAX_OFFSET = 4f`, `SENSITIVITY = 1f`, `LOOK_STIFFNESS = 10f`.
 - `addLookOffset(dx, dy)` with a radial cap, and `releaseLook()`.
 - Damping the offset toward its target in both directions.
 
@@ -37,12 +39,12 @@ being bound to a mouse button whose behaviour is awkward to simulate.
 - `PlayerCamera` holds `lookOffset` and `lookOffsetTarget`, both damped with `LOOK_STIFFNESS`.
 - The offset is added to the focus point **before** the deadzone solve, so a look is a deliberate
   breach of the deadzone rather than something the deadzone can swallow.
-- The offset magnitude is clamped to `FREE_LOOK_MAX_OFFSET` **radially**, not per-axis.
+- The offset magnitude is clamped to `MAX_OFFSET` **radially**, not per-axis.
 - `snapToTarget()` does **not** clear the offset — see [02](02-rmb-binding.md) for why.
 - `FreeLookTest` pins:
   - With a zero offset the camera behaves identically to part-1. Assert this against the same
     scenario `PlayerCameraTest` uses; free-look must be free when unused.
-  - `addLookOffset` far past the cap clamps the magnitude to `FREE_LOOK_MAX_OFFSET` and **preserves
+  - `addLookOffset` far past the cap clamps the magnitude to `MAX_OFFSET` and **preserves
     the direction** — a diagonal push must not be clamped into a square corner.
   - The camera converges to roughly the player position plus bias plus the offset.
   - `releaseLook()` followed by enough simulated time returns the camera to the un-offset position.
@@ -56,7 +58,7 @@ being bound to a mouse button whose behaviour is awkward to simulate.
 
 ```java
 public void addLookOffset(float dx, float dy) {
-    lookOffsetTarget.add(dx, dy).limit(CameraConstants.FREE_LOOK_MAX_OFFSET.getValue());
+    lookOffsetTarget.add(dx, dy).limit(MAX_OFFSET);
 }
 ```
 
@@ -70,7 +72,7 @@ look distance would depend on direction. Radial is both simpler and correct.
 The offset is damped toward `lookOffsetTarget` every frame:
 
 ```java
-Damping.towards(lookOffset, lookOffsetTarget, CameraConstants.LOOK_STIFFNESS.getValue(), delta);
+Damping.towards(lookOffset, lookOffsetTarget, LOOK_STIFFNESS, delta);
 ```
 
 `releaseLook()` is just `lookOffsetTarget.setZero()`. That is the whole return-to-player behaviour —

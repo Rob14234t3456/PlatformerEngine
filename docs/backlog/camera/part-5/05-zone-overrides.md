@@ -10,7 +10,7 @@
 Nothing reads them yet. This item makes them take effect.
 
 Two overrides ship: `verticalBias`, completing the cascade the user asked for
-(`CameraConstants` → level property → zone), and `zoom`.
+(`PlayerCamera.VERTICAL_BIAS` → level property → zone), and `zoom`.
 
 Zoom is the interesting one, because the player also controls it. The user's answer to that was
 explicit: both coexist, with an option on the authored zone to **override** or **uphold** player

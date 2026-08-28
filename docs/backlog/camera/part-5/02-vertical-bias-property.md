@@ -19,7 +19,7 @@ it is the first global level property.
 
 ### In scope
 
-- A `verticalBias` field on `LevelProperties`, defaulting to `CameraConstants.VERTICAL_BIAS`.
+- A `verticalBias` field on `LevelProperties`, defaulting to `PlayerCamera.VERTICAL_BIAS`.
 - `PlayerCamera.verticalBias()` returning the current level's value.
 - Picking up the new level's value when a level is loaded.
 
@@ -33,7 +33,7 @@ it is the first global level property.
 ## Definition of done
 
 - A level whose properties file sets `verticalBias` uses it; a level with no properties file uses
-  `CameraConstants.VERTICAL_BIAS`.
+  `PlayerCamera.VERTICAL_BIAS`.
 - A **negative** bias works and points the camera downward. This is not an edge case — it is the
   descending-level scenario the feature exists for, and it must be an explicit test.
 - Switching levels at runtime picks up the new level's bias without a restart, and without the camera

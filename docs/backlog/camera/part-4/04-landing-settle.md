@@ -22,6 +22,8 @@ change promptly and then returns to normal.
 
 - Detecting the landing edge — the frame `Player.isGrounded()` goes from false to true.
 - Applying `LANDING_SETTLE_STIFFNESS` to the vertical axis for a short decaying window after landing.
+- The constants this item owns, `private static final float` on `PlayerCamera`:
+  `LANDING_SETTLE_STIFFNESS = 12f` and `SETTLE_DECAY` (the decay rate of the post-landing window).
 
 ### Out of scope
 
@@ -55,11 +57,11 @@ Up to this point the position damp has been a single `Vector2` call. This item s
 
 ```java
 float verticalStiffness = MathUtils.lerp(
-        CameraConstants.FOLLOW_STIFFNESS.getValue(),
-        CameraConstants.LANDING_SETTLE_STIFFNESS.getValue(),
+        FOLLOW_STIFFNESS,
+        LANDING_SETTLE_STIFFNESS,
         settleWeight);
 
-next.x = Damping.towards(position.x, target.x, FOLLOW_STIFFNESS.getValue(), delta);
+next.x = Damping.towards(position.x, target.x, FOLLOW_STIFFNESS, delta);
 next.y = Damping.towards(position.y, target.y, verticalStiffness, delta);
 ```
 
@@ -73,13 +75,13 @@ if (grounded && !wasGrounded) {
     settleWeight = 1f;
 }
 wasGrounded = grounded;
-settleWeight = Damping.towards(settleWeight, 0f, SETTLE_DECAY.getValue(), delta);
+settleWeight = Damping.towards(settleWeight, 0f, SETTLE_DECAY, delta);
 ```
 
 Setting `settleWeight = 1f` rather than accumulating is what makes repeated landings safe — the effect
 is idempotent per landing, which is the "no stacking" test above.
 
-`SETTLE_DECAY` is a new `CameraConstants` entry added by this item.
+Both `LANDING_SETTLE_STIFFNESS` and `SETTLE_DECAY` are `private static final float` on `PlayerCamera`, introduced by this item — nothing outside the class reads them, and there is no shared constants class to hold them.
 
 ### Coyote time and the landing edge
 
