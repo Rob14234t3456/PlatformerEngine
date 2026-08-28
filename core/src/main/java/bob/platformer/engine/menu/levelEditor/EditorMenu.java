@@ -83,6 +83,10 @@ public class EditorMenu extends AbstractMenu {
         addOption(new MenuOption(() -> "Tool: " + tool.getDisplayName(), this::cycleTool));
     }
 
+    public EditorTool getTool() {
+        return tool;
+    }
+
     @Override
     public void controls() {
         super.controls();

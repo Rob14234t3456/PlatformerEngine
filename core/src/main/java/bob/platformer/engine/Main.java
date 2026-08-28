@@ -51,7 +51,7 @@ public class Main extends ApplicationAdapter {
         viewport = new ExtendViewport(12, 8);
         hudViewport = new ExtendViewport(12, 8);
         playerCamera = new PlayerCamera(viewport);
-        cameraInput = new CameraInput(playerCamera);
+        cameraInput = new CameraInput(playerCamera, viewport);
 
         InputMultiplexer multiplexer = new InputMultiplexer();
         multiplexer.addProcessor(cameraInput.getProcessor());

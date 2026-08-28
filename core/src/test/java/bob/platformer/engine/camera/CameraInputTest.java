@@ -23,7 +23,7 @@ class CameraInputTest extends AcceptanceTest {
         Viewport viewport = new ExtendViewport(12, 8);
         viewport.update(1280, 720, true);
         playerCamera = new PlayerCamera(viewport);
-        cameraInput = new CameraInput(playerCamera);
+        cameraInput = new CameraInput(playerCamera, viewport);
     }
 
     private void hold(int key, int frames) {

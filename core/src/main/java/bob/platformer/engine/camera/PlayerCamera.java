@@ -35,7 +35,7 @@ public class PlayerCamera {
     private static final float LOOK_AHEAD_STIFFNESS = 3f;
 
     private static final float MAX_OFFSET = 4f;
-    private static final float SENSITIVITY = 1f;
+    static final float SENSITIVITY = 1f;
     private static final float LOOK_STIFFNESS = 10f;
 
     private final OrthographicCamera camera;
@@ -55,6 +55,7 @@ public class PlayerCamera {
     private float lookAheadTarget;
     private float zoomTarget = DEFAULT_ZOOM;
     private boolean deadzoneOverlayEnabled = false;
+    private boolean freeLookActive = false;
 
     public PlayerCamera(Viewport viewport) {
         this.camera = (OrthographicCamera) viewport.getCamera();
@@ -148,8 +149,12 @@ public class PlayerCamera {
         lookOffsetTarget.setZero();
     }
 
+    public void setFreeLookActive(boolean active) {
+        freeLookActive = active;
+    }
+
     public boolean isFreeLookActive() {
-        return false;
+        return freeLookActive;
     }
 
     public boolean isDeadzoneOverlayEnabled() {

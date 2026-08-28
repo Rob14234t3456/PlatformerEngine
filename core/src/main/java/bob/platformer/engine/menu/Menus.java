@@ -24,6 +24,10 @@ public class Menus {
         return selectedMenu == menu;
     }
 
+    public static AbstractMenu selected() {
+        return selectedMenu;
+    }
+
     public static boolean isAnySelected() {
         return selectedMenu != null;
     }
