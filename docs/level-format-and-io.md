@@ -130,8 +130,10 @@ by entity id (which `World` hands out monotonically) because `World.entitiesWith
 promise an iteration order. Nothing blends between overlapping zones.
 
 Zones are hand-written today; authoring them in the editor is
-[C5-06](backlog/camera/part-5/06-zone-editor-tool.md), and what the camera does with the values is
-[C5-05](backlog/camera/part-5/05-zone-overrides.md).
+[C5-06](backlog/camera/part-5/06-zone-editor-tool.md). What the camera does with the values is
+described in [C5-05](backlog/camera/part-5/05-zone-overrides.md) and implemented in `PlayerCamera`:
+a zone's `verticalBias` overrides the level property, and its `zoom` is either imposed for as long as
+the player is inside (`OVERRIDE`) or applied once on entry and then freely adjustable (`UPHOLD`).
 
 **Format choice: libGDX `Json`**, not a second CSV. Camera zones
 ([C5-04](backlog/camera/part-5/04-camera-zone-entities.md)) are nested, repeated, heterogeneous

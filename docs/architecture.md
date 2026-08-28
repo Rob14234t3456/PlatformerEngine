@@ -179,7 +179,7 @@ sequenceDiagram
         Main->>PhysicsWorld: step(delta)
         Note over PhysicsWorld: steps every registered particle row<br/>(today: just the player's)
         Main->>PlayerCamera: playerCamera.update(delta)
-        Note over PlayerCamera: focus (+ vertical bias + look-ahead + free-look) → deadzone → clamp → damp → write
+        Note over PlayerCamera: zone zoom arbitration → zoom damp → focus (+ vertical bias + look-ahead<br/>+ free-look − fall pan) → deadzone → clamp → damp (settle-aware on Y) → write
         Main->>Main: draw()
         Main->>Solids: Solids.drawFill(fillShapeRenderer)
         Main->>Solids: Solids.drawWireframe(lineShapeRenderer)
