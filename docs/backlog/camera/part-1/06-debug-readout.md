@@ -11,7 +11,7 @@ screen and the numbers on the HUD.
 
 This item has no dependants on paper, which makes it easy to skip. It should not be skipped; it is the
 instrument every later agent uses to know whether their constants are sane. It is cheap because
-[`DebuggerMenu`](../../../../core/src/main/java/bob/platformer/engine/menu/debugger/DebuggerMenu.java)
+[`DebuggerMenu`](../../../../core/src/main/java/bob/platformer/engine/menu/debug/DebuggerMenu.java)
 already has a row pattern for read-only values (`MenuOption` with `this::doNothing`) and
 `Menus.drawShapes` already gets a `ShapeRenderer`.
 

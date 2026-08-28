@@ -38,6 +38,25 @@ public class DebuggerMenu extends AbstractMenu {
         addOption(new MenuOption(
                 () -> "Wireframe: " + (Solids.isWireframeEnabled() ? "on" : "off"),
                 this::toggleWireframe));
+        addOption(new MenuOption(
+                () -> String.format("Camera: %.2f, %.2f", playerCamera.getX(), playerCamera.getY()),
+                this::doNothing));
+        addOption(new MenuOption(
+                () -> String.format("Zoom: %.2f", playerCamera.getZoom()),
+                this::doNothing));
+        addOption(new MenuOption(
+                () -> String.format("Focus: %.2f, %.2f", playerCamera.getFocus().x, playerCamera.getFocus().y),
+                this::doNothing));
+        addOption(new MenuOption(
+                () -> "Free-look: " + (playerCamera.isFreeLookActive() ? "on" : "off"),
+                this::doNothing));
+        addOption(new MenuOption(
+                () -> "Deadzone overlay: " + (playerCamera.isDeadzoneOverlayEnabled() ? "on" : "off"),
+                this::toggleDeadzoneOverlay));
+    }
+
+    private void toggleDeadzoneOverlay() {
+        playerCamera.toggleDeadzoneOverlay();
     }
 
     private void toggleWireframe() {

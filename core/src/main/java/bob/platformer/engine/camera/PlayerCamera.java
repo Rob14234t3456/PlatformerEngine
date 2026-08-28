@@ -6,6 +6,7 @@ import bob.platformer.engine.objects.particles.player.Player;
 import bob.platformer.engine.physics.ParticleTable;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntArray;
@@ -32,6 +33,7 @@ public class PlayerCamera {
     private final IntArray targetEntities = new IntArray();
 
     private float zoomTarget = DEFAULT_ZOOM;
+    private boolean deadzoneOverlayEnabled = false;
 
     public PlayerCamera(Viewport viewport) {
         this.camera = (OrthographicCamera) viewport.getCamera();
@@ -87,6 +89,41 @@ public class PlayerCamera {
 
     public void setZoomTarget(float value) {
         zoomTarget = MathUtils.clamp(value, MIN_ZOOM, MAX_ZOOM);
+    }
+
+    public float getX() {
+        return camera.position.x;
+    }
+
+    public float getY() {
+        return camera.position.y;
+    }
+
+    public Vector2 getFocus() {
+        return focus;
+    }
+
+    public boolean isFreeLookActive() {
+        return false;
+    }
+
+    public boolean isDeadzoneOverlayEnabled() {
+        return deadzoneOverlayEnabled;
+    }
+
+    public void toggleDeadzoneOverlay() {
+        deadzoneOverlayEnabled = !deadzoneOverlayEnabled;
+    }
+
+    public void drawDebug(ShapeRenderer shapeRenderer) {
+        if (!deadzoneOverlayEnabled) {
+            return;
+        }
+        shapeRenderer.rect(
+                camera.position.x - deadzone.halfWidth,
+                camera.position.y - deadzone.halfHeight,
+                deadzone.halfWidth * 2f,
+                deadzone.halfHeight * 2f);
     }
 
     public float getZoom() {

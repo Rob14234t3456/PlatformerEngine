@@ -125,6 +125,7 @@ public class Main extends ApplicationAdapter {
 
         lineShapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         Solids.drawWireframe(lineShapeRenderer);
+        playerCamera.drawDebug(lineShapeRenderer);
         lineShapeRenderer.end();
 
         batch.begin();

@@ -183,6 +183,8 @@ sequenceDiagram
         Main->>Main: draw()
         Main->>Solids: Solids.drawFill(fillShapeRenderer)
         Main->>Solids: Solids.drawWireframe(lineShapeRenderer)
+        Main->>PlayerCamera: playerCamera.drawDebug(lineShapeRenderer)
+        Note over PlayerCamera: no-ops unless the DebuggerMenu deadzone overlay is on
         Main->>Player: player.draw(batch)
         Note over Main: hudViewport.apply()
         Main->>Menus: Menus.drawShapes(hudViewport, lineShapeRenderer, font)

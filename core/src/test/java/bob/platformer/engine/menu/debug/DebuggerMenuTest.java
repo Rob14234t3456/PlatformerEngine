@@ -85,6 +85,54 @@ class DebuggerMenuTest extends AcceptanceTest {
         assertThat(player.getY()).isCloseTo(34.5f, offset(0.0001f));
     }
 
+    private String rowStartingWith(DebuggerMenu menu, String prefix) {
+        Menus.selectMenu(menu);
+        when(Gdx.input.isKeyJustPressed(Input.Keys.DOWN)).thenReturn(true);
+        for (int i = 0; i < 20; i++) {
+            String text = menu.getPointedOption().displayText().get();
+            if (text.startsWith(prefix)) {
+                return text;
+            }
+            menu.controls();
+        }
+        throw new AssertionError("no row starting with " + prefix);
+    }
+
+    @Test
+    void cameraRowsRenderCurrentCameraValues() {
+        Viewport viewport = mock(Viewport.class);
+        PlayerCamera camera = playerCamera();
+        cameraViewport.getCamera().position.set(3.5f, 4.25f, 0f);
+        cameraViewport.getCamera().update();
+
+        DebuggerMenu menu = new DebuggerMenu(viewport, camera);
+
+        assertThat(rowStartingWith(menu, "Camera:")).isEqualTo("Camera: 3.50, 4.25");
+        assertThat(rowStartingWith(menu, "Zoom:")).isEqualTo("Zoom: 1.00");
+        assertThat(rowStartingWith(menu, "Focus:")).isEqualTo("Focus: 0.00, 0.00");
+        assertThat(rowStartingWith(menu, "Free-look:")).isEqualTo("Free-look: off");
+    }
+
+    @Test
+    void deadzoneOverlayRowTogglesTheFlag() {
+        Viewport viewport = mock(Viewport.class);
+        PlayerCamera camera = playerCamera();
+        DebuggerMenu menu = new DebuggerMenu(viewport, camera);
+
+        assertThat(camera.isDeadzoneOverlayEnabled()).isFalse();
+        assertThat(rowStartingWith(menu, "Deadzone overlay:")).isEqualTo("Deadzone overlay: off");
+
+        Menus.selectMenu(menu);
+        when(Gdx.input.isKeyJustPressed(Input.Keys.DOWN)).thenReturn(true);
+        for (int i = 0; i < 20 && !menu.getPointedOption().displayText().get().startsWith("Deadzone overlay:"); i++) {
+            menu.controls();
+        }
+        menu.getPointedOption().runAction();
+
+        assertThat(camera.isDeadzoneOverlayEnabled()).isTrue();
+        assertThat(menu.getPointedOption().displayText().get()).isEqualTo("Deadzone overlay: on");
+    }
+
     @Test
     void constructingMenuWiresFakeBackedPlayerInstance() {
         Viewport viewport = mock(Viewport.class);
