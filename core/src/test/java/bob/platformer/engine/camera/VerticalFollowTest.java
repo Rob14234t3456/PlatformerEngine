@@ -1,31 +1,24 @@
 package bob.platformer.engine.camera;
 
 import bob.platformer.engine.objects.particles.player.Player;
-import bob.platformer.engine.objects.solids.Solid;
-import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
 import testsupport.FakeAnimationSource;
-import util.geometry.Line2;
-
-import java.util.List;
 
 import static bob.platformer.engine.camera.PlayerCamera.VERTICAL_BIAS;
 import static bob.platformer.engine.objects.particles.player.Player.JUMP_SPEED;
-import static bob.platformer.engine.objects.solids.Solids.createSolid;
-import static java.util.stream.IntStream.range;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static testsupport.Grounding.ground;
 
 class VerticalFollowTest extends AcceptanceTest {
 
@@ -51,28 +44,6 @@ class VerticalFollowTest extends AcceptanceTest {
         Player.setInstanceForTesting(player);
         player.setPosition(x, y);
         return player;
-    }
-
-    private void ground(Player player) {
-        Vector2 edgeStart = new Vector2(0f, 0f);
-        Vector2 edgeEnd = new Vector2(1f, 0f);
-
-        Solid solid = createSolid();
-        solid.addVertex(edgeStart);
-        solid.addVertex(edgeEnd);
-
-        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
-        physicsWorld.syncSolids(List.of(solid));
-
-        List<Line2> edges = solid.getShape().getEdges();
-        int indexInBlock = range(0, edges.size())
-            .filter(i -> edges.get(i).vector1.epsilonEquals(edgeStart) && edges.get(i).vector2.epsilonEquals(edgeEnd))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("no edge from " + edgeStart + " to " + edgeEnd));
-        physicsWorld.particles().setContact(player.getRow(), solid.getEntity(), indexInBlock);
-
-        player.controls();
-        assertThat(player.isGrounded()).isTrue();
     }
 
     private void placeCameraAt(float x, float y) {

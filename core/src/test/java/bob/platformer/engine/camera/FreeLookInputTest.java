@@ -25,6 +25,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static testsupport.Grounding.ground;
 
 class FreeLookInputTest extends AcceptanceTest {
 
@@ -44,6 +45,7 @@ class FreeLookInputTest extends AcceptanceTest {
         Player player = Player.createForTesting(new FakeAnimationSource());
         Player.setInstanceForTesting(player);
         player.setPosition(x, y);
+        ground(player);
     }
 
     private Camera camera() {

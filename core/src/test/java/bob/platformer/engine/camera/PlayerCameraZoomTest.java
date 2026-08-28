@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static testsupport.Grounding.ground;
 
 class PlayerCameraZoomTest extends AcceptanceTest {
 
@@ -34,6 +35,7 @@ class PlayerCameraZoomTest extends AcceptanceTest {
         Player player = Player.createForTesting(new FakeAnimationSource());
         Player.setInstanceForTesting(player);
         player.setPosition(20f, 12f);
+        ground(player);
         camera().position.set(20f, 12f + PlayerCamera.VERTICAL_BIAS, 0f);
         camera().update();
     }

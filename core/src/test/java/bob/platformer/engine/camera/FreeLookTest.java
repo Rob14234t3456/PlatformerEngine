@@ -16,6 +16,7 @@ import java.lang.reflect.Modifier;
 import static bob.platformer.engine.camera.PlayerCamera.VERTICAL_BIAS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static testsupport.Grounding.ground;
 
 class FreeLookTest extends AcceptanceTest {
 
@@ -33,6 +34,7 @@ class FreeLookTest extends AcceptanceTest {
         Player player = Player.createForTesting(new FakeAnimationSource());
         Player.setInstanceForTesting(player);
         player.setPosition(x, y);
+        ground(player);
     }
 
     private Camera camera() {
