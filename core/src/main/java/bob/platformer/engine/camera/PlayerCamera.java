@@ -32,7 +32,7 @@ public class PlayerCamera {
     private static final float VELOCITY_SMOOTHING = 4f;
 
     private static final float LOOK_AHEAD_DISTANCE = 2f;
-    private static final float LOOK_AHEAD_SPEED_REFERENCE = 8f;
+    private static final float LOOK_AHEAD_SPEED_REFERENCE = Player.MOVE_SPEED;
     private static final float LOOK_AHEAD_STIFFNESS = 3f;
 
     private static final float AIRBORNE_DEADZONE_SCALE = 4f;
@@ -114,7 +114,8 @@ public class PlayerCamera {
         Damping.towards(lookOffset, lookOffsetTarget, LOOK_STIFFNESS, delta);
         focus.add(lookOffset);
         float speedRatio = MathUtils.clamp(smoothedVelocity.x / LOOK_AHEAD_SPEED_REFERENCE, -1f, 1f);
-        lookAheadTarget = speedRatio * LOOK_AHEAD_DISTANCE;
+        float lagCompensation = deadzone.halfWidth + LOOK_AHEAD_SPEED_REFERENCE / FOLLOW_STIFFNESS;
+        lookAheadTarget = speedRatio * (LOOK_AHEAD_DISTANCE + lagCompensation);
         lookAhead = Damping.towards(lookAhead, lookAheadTarget, LOOK_AHEAD_STIFFNESS, delta);
         focus.x += lookAhead;
         deadzone.solve(position, focus.x, focus.y, target);

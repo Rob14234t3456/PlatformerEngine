@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
 import testsupport.FakeAnimationSource;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
@@ -13,6 +14,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 class LookAheadTest extends AcceptanceTest {
+
+    private static final float FOLLOW_STIFFNESS = 6f;
+    private static final float LOOK_AHEAD_DISTANCE = 2f;
+    private static final float FULL_OFFSET =
+            LOOK_AHEAD_DISTANCE + Deadzone.HALF_WIDTH + Player.MOVE_SPEED / FOLLOW_STIFFNESS;
 
     private Viewport viewport;
     private PlayerCamera playerCamera;
@@ -40,6 +46,10 @@ class LookAheadTest extends AcceptanceTest {
         return viewport.getCamera();
     }
 
+    private static float offsetAt(float velocityX) {
+        return MathUtils.clamp(velocityX / Player.MOVE_SPEED, -1f, 1f) * FULL_OFFSET;
+    }
+
     private void run(float seconds, float delta) {
         int steps = Math.round(seconds / delta);
         for (int i = 0; i < steps; i++) {
@@ -63,44 +73,44 @@ class LookAheadTest extends AcceptanceTest {
     void runningRightAtTheReferenceSpeedSettlesTheOffsetAtTheFullDistance() {
         Player player = createPlayerAt(12f, 12f);
         placeCameraAt(12f, 12f);
-        player.setVelocity(8f, 0f);
+        player.setVelocity(Player.MOVE_SPEED, 0f);
 
         run(5f, 1f / 60f);
 
-        assertThat(playerCamera.getFocus().x).isCloseTo(12f + 2f, within(1e-2f));
+        assertThat(playerCamera.getFocus().x).isCloseTo(12f + offsetAt(Player.MOVE_SPEED), within(1e-2f));
     }
 
     @Test
     void runningRightAtTwiceTheReferenceSpeedIsCappedAtTheFullDistance() {
         Player player = createPlayerAt(12f, 12f);
         placeCameraAt(12f, 12f);
-        player.setVelocity(16f, 0f);
+        player.setVelocity(Player.MOVE_SPEED * 2f, 0f);
 
         run(5f, 1f / 60f);
 
-        assertThat(playerCamera.getFocus().x).isCloseTo(12f + 2f, within(1e-2f));
+        assertThat(playerCamera.getFocus().x).isCloseTo(12f + FULL_OFFSET, within(1e-2f));
     }
 
     @Test
     void runningLeftSettlesTheOffsetAtTheNegativeDistance() {
         Player player = createPlayerAt(12f, 12f);
         placeCameraAt(12f, 12f);
-        player.setVelocity(-8f, 0f);
+        player.setVelocity(-Player.MOVE_SPEED, 0f);
 
         run(5f, 1f / 60f);
 
-        assertThat(playerCamera.getFocus().x).isCloseTo(12f - 2f, within(1e-2f));
+        assertThat(playerCamera.getFocus().x).isCloseTo(12f - FULL_OFFSET, within(1e-2f));
     }
 
     @Test
     void runningAtHalfTheReferenceSpeedSettlesAtHalfTheDistance() {
         Player player = createPlayerAt(12f, 12f);
         placeCameraAt(12f, 12f);
-        player.setVelocity(4f, 0f);
+        player.setVelocity(Player.MOVE_SPEED * .5f, 0f);
 
         run(5f, 1f / 60f);
 
-        assertThat(playerCamera.getFocus().x).isCloseTo(12f + 1f, within(1e-2f));
+        assertThat(playerCamera.getFocus().x).isCloseTo(12f + offsetAt(Player.MOVE_SPEED * .5f), within(1e-2f));
     }
 
     @Test
@@ -118,7 +128,7 @@ class LookAheadTest extends AcceptanceTest {
             assertThat(Math.abs(current - previous)).isLessThan(0.15f);
             previous = current;
         }
-        assertThat(playerCamera.getFocus().x).isCloseTo(12f - 2f, within(1e-2f));
+        assertThat(playerCamera.getFocus().x).isCloseTo(12f + offsetAt(-8f), within(1e-2f));
     }
 
     @Test
