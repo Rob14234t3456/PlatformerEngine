@@ -9,13 +9,20 @@ import com.badlogic.gdx.math.Vector2;
 import java.util.Arrays;
 
 import static bob.platformer.engine.files.Paths.LEVEL_PATH;
+import static bob.platformer.engine.files.Paths.SOLIDS_FILENAME;
 import static java.lang.Float.parseFloat;
 
 public class LevelLoader {
 
+    private static LevelProperties levelProperties = new LevelProperties();
+
+    public static LevelProperties getLevelProperties() {
+        return levelProperties;
+    }
+
     public static void loadLevel(String levelName) {
         // loadLevel(FileHandle) / loadSolids expect a level *directory* handle and append
-        // "solids.csv" themselves - do not include SOLIDS_FILENAME here.
+        // SOLIDS_FILENAME themselves - do not include it here.
         String filePath = LEVEL_PATH.getPath() + levelName;
         FileHandle levelFile = Gdx.files.local(filePath);
         loadLevel(levelFile);
@@ -28,12 +35,13 @@ public class LevelLoader {
             System.out.println("Loading from: " + levelFile.file().getAbsoluteFile().getPath());
         }
 
+        levelProperties = LevelProperties.load(levelFile);
         loadSolids(levelFile);
     }
 
     private static void loadSolids(FileHandle levelFile) {
         Solids.clearSolids();
-        Arrays.stream(levelFile.child("solids.csv").readString().split("\n"))
+        Arrays.stream(levelFile.child(SOLIDS_FILENAME.getPath()).readString().split("\n"))
             .filter(fileLine -> !fileLine.isBlank())
             .forEach(fileLine -> {
                 Solid newSolid = Solids.createSolid();

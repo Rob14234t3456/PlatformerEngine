@@ -2,8 +2,9 @@
 
 ## Directory layout
 
-Levels are internal assets living under `assets/levels/<level-name>/solids.csv`. Each subdirectory of
-`assets/levels/` is one level:
+Levels are internal assets living under `assets/levels/<level-name>/`. Each subdirectory of
+`assets/levels/` is one level. A level directory holds a required `solids.csv` and an optional
+`properties.json`:
 
 ```
 assets/levels/
@@ -11,6 +12,9 @@ assets/levels/
 ├── simple_ladder/solids.csv
 └── wall-bouncin/solids.csv
 ```
+
+None of the shipped levels carries a `properties.json` today; see
+[`properties.json` format](#propertiesjson-format) below.
 
 `FilesIOMenu` lists these directories at startup (`LevelDirectory.levelsDirectory().list()`) and adds
 one "loadLevel: `<name>`" menu option per entry.
@@ -45,6 +49,40 @@ not corrected on load** — they remain non-collidable from the outside until re
 Coordinates are stored as **world-space, post-transform** vertices (`Solid.getShape()`, not
 `Solid.getBaseShape()`) — i.e. for a moving solid, whatever position it happens to be at when "Save Level"
 is pressed is what gets written to disk.
+
+## `properties.json` format
+
+`assets/levels/<level-name>/properties.json` holds that level's scalar configuration — the per-level
+knobs that are not geometry. It is **optional**: a level directory with no `properties.json` loads
+with every value at its default, nothing is written out, and nothing is logged. Every level shipped
+today is in exactly that state.
+
+`LevelLoader.loadLevel(FileHandle)` reads it before the solids and hands the result to
+`LevelLoader.getLevelProperties()`. `LevelProperties` is a plain-data object whose public fields are
+the schema; its field initialisers *are* the defaults, so a key absent from the file simply leaves the
+initialiser in place.
+
+```json
+{
+}
+```
+
+The schema is currently empty — this file establishes the mechanism only, and the first real property
+arrives with [C5-02](backlog/camera/part-5/02-vertical-bias-property.md).
+
+**Format choice: libGDX `Json`**, not a second CSV. Camera zones
+([C5-04](backlog/camera/part-5/04-camera-zone-entities.md)) are nested, repeated, heterogeneous
+records with optional fields, which CSV encodes badly; `Json` is already on the classpath via libGDX,
+reads straight into an annotation-free Java object, and leaves field initialisers alone for keys the
+file omits.
+
+Parsing is strict in one direction and lenient in the other:
+
+- A **malformed** file is a hard failure. `LevelProperties` throws a `RuntimeException` naming the
+  level and the offending detail (the parser's line number, or "the file is empty"). A silently
+  ignored typo in a camera tuning value is far more expensive to debug than a startup crash.
+- An **unknown key** is not a failure. It is skipped, and a line is printed naming the key and the
+  level, so a stale or misspelled property is visible without blocking the load.
 
 ## Save flow
 
