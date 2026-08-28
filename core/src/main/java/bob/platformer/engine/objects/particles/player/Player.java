@@ -7,6 +7,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import util.geometry.Line2;
 
@@ -24,7 +25,6 @@ public class Player extends Particle implements Renderable {
 
         this.renderer = new PlayerRenderer(animationSource);
 
-        playerState = PlayerStates.IDLE;
         setBounce(.2f);
     }
 
@@ -82,7 +82,10 @@ public class Player extends Particle implements Renderable {
      */
     public static final float MAX_SLIDE_NORMAL_SPEED = 1.5f;
 
-    private PlayerStates playerState;
+    private final AnimationStateSelector animationStateSelector = new AnimationStateSelector();
+
+    private AnimationState animationState = AnimationState.IDLE;
+    private float facing = FacingLatch.FACING_RIGHT;
 
     /**
      * The normal of the last surface the player was <i>sliding along</i>, used to steer
@@ -105,6 +108,10 @@ public class Player extends Particle implements Renderable {
     private float timeSinceGrounded = Float.POSITIVE_INFINITY;
     private float timeSinceContact = Float.POSITIVE_INFINITY;
     private float timeSinceJumpPressed = Float.POSITIVE_INFINITY;
+    private float groundTime;
+
+    private boolean jumpFired;
+    private boolean bounced;
 
     public static Player getInstance() {
         if (Objects.isNull(INSTANCE)) {
@@ -136,21 +143,24 @@ public class Player extends Particle implements Renderable {
     }
 
     public void controls() {
-        playerState = PlayerStates.IDLE;
-
         float delta = Gdx.graphics.getDeltaTime();
+
+        jumpFired = false;
+        bounced = false;
 
         // before anything reads isGrounded(), and before jump() perturbs the velocity the sliding
         // test is measured against
         updateGroundContact(delta);
 
+        int inputDir = 0;
+
         if (Gdx.input.isKeyPressed(CONTROL_MOVE_LEFT)) {
-            playerState = PlayerStates.WALKING;
+            inputDir--;
             moveLeft(delta);
         }
 
         if (Gdx.input.isKeyPressed(CONTROL_MOVE_RIGHT)) {
-            playerState = PlayerStates.WALKING;
+            inputDir++;
             moveRight(delta);
         }
 
@@ -158,13 +168,35 @@ public class Player extends Particle implements Renderable {
             jump();
         }
 
-        if (!isGrounded()) {
-            if (getVy() > 0) {
-                playerState = PlayerStates.JUMPING;
-            } else {
-                playerState = PlayerStates.FALLING;
-            }
-        }
+        animationState = animationStateSelector.select(motionState(inputDir), delta);
+        facing = animationStateSelector.getFacing();
+    }
+
+    public PlayerMotionState motionState(int inputDir) {
+        Vector2 tangent = groundNormal.cpy().rotate90(-1);
+
+        float tangentSpeed = getVx() * tangent.x + getVy() * tangent.y;
+        float normalSpeed = getVx() * groundNormal.x + getVy() * groundNormal.y;
+
+        return PlayerMotionState.builder()
+            .grounded(isGrounded())
+            .hasContact(canJump())
+            .groundNormal(groundNormal.cpy())
+            .contactNormal(contactNormal.cpy())
+            .surfaceAngleDeg(MathUtils.acos(MathUtils.clamp(groundNormal.y, -1f, 1f))
+                * MathUtils.radiansToDegrees)
+            .gravityAlignment(groundNormal.y)
+            .tangentSpeed(tangentSpeed)
+            .normalSpeed(normalSpeed)
+            .speedRatio(Math.abs(tangentSpeed) / MOVE_SPEED)
+            .verticalVelocity(getVy())
+            .airTime(timeSinceGrounded)
+            .groundTime(groundTime)
+            .impactSpeed(getImpactSpeed())
+            .inputDir(inputDir)
+            .jumpFired(jumpFired)
+            .bounced(bounced)
+            .build();
     }
 
     private void updateGroundContact(float delta) {
@@ -176,6 +208,12 @@ public class Player extends Particle implements Renderable {
             timeSinceJumpPressed = 0f;
         }
 
+        resolveContactEdge();
+
+        groundTime = isGrounded() ? groundTime + delta : 0f;
+    }
+
+    private void resolveContactEdge() {
         Line2 contactEdge = getContactEdge();
         if (Objects.isNull(contactEdge)) {
             return;
@@ -187,6 +225,7 @@ public class Player extends Particle implements Renderable {
         timeSinceContact = 0f;
 
         if (Math.abs(getVx() * normal.x + getVy() * normal.y) > MAX_SLIDE_NORMAL_SPEED) {
+            bounced = true;
             return; // departing fast enough to be a real bounce, not a slide
         }
 
@@ -211,6 +250,14 @@ public class Player extends Particle implements Renderable {
      */
     public boolean canJump() {
         return timeSinceContact <= GROUND_MEMORY_SECONDS;
+    }
+
+    public AnimationState getAnimationState() {
+        return animationState;
+    }
+
+    public float getFacing() {
+        return facing;
     }
 
     private void moveLeft(float delta) {
@@ -257,18 +304,21 @@ public class Player extends Particle implements Renderable {
 
         addVelocity(jumpAcceleration.x + velocityInfluenceX, jumpAcceleration.y + velocityInfluenceY);
 
+        jumpFired = true;
+
         // Consume every window. Without this a single press could fire on consecutive frames while
         // still buffered, and the remembered contact could be spent again mid-air as a second jump.
-        // timeSinceGrounded goes too so that the frame after a jump animates as JUMPING rather than
+        // timeSinceGrounded goes too so that the frame after a jump animates as airborne rather than
         // spending the rest of the memory window still looking like it is running along the ground.
         timeSinceJumpPressed = Float.POSITIVE_INFINITY;
         timeSinceContact = Float.POSITIVE_INFINITY;
         timeSinceGrounded = Float.POSITIVE_INFINITY;
+        groundTime = 0f;
     }
 
     @Override
     public void draw(Batch batch) {
-        renderer.draw(batch, playerState, getX(), getY(), getVx(), Gdx.graphics.getDeltaTime(),
+        renderer.draw(batch, animationState, getX(), getY(), facing, Gdx.graphics.getDeltaTime(),
             1f, 1f, 0f);
     }
 

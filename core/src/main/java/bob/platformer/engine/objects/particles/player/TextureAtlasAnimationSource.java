@@ -14,22 +14,22 @@ import java.util.Map;
 public class TextureAtlasAnimationSource implements AnimationSource, Disposable {
 
     private final TextureAtlas textureAtlas;
-    private final Map<PlayerStates, AnimationClip> clips = new EnumMap<>(PlayerStates.class);
+    private final Map<AnimationState, AnimationClip> clips = new EnumMap<>(AnimationState.class);
 
     public TextureAtlasAnimationSource(TextureAtlas textureAtlas) {
         this.textureAtlas = textureAtlas;
-        for (PlayerStates state : PlayerStates.values()) {
+        for (AnimationState state : AnimationState.values()) {
             Array<AtlasRegion> regions = textureAtlas.findRegions(state.getRegionName());
             List<TextureRegion> frames = new ArrayList<>(regions.size);
             for (TextureRegion region : regions) {
                 frames.add(region);
             }
-            clips.put(state, AnimationClip.uniform(state.getPlayMode(), frames, state.getFrameDuration()));
+            clips.put(state, AnimationClip.perFrame(state.getPlayMode(), frames, state.getFrameDurations()));
         }
     }
 
     @Override
-    public AnimationClip getClip(PlayerStates state) {
+    public AnimationClip getClip(AnimationState state) {
         return clips.get(state);
     }
 

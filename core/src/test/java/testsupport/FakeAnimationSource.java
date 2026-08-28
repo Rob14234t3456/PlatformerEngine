@@ -2,7 +2,7 @@ package testsupport;
 
 import bob.platformer.engine.objects.particles.player.AnimationClip;
 import bob.platformer.engine.objects.particles.player.AnimationSource;
-import bob.platformer.engine.objects.particles.player.PlayerStates;
+import bob.platformer.engine.objects.particles.player.AnimationState;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 import java.util.EnumMap;
@@ -20,17 +20,17 @@ public class FakeAnimationSource implements AnimationSource {
 
     private static final float FRAME_DURATION = .15f;
 
-    private final Map<PlayerStates, AnimationClip> clips = new EnumMap<>(PlayerStates.class);
+    private final Map<AnimationState, AnimationClip> clips = new EnumMap<>(AnimationState.class);
 
     public FakeAnimationSource() {
-        for (PlayerStates state : PlayerStates.values()) {
+        for (AnimationState state : AnimationState.values()) {
             clips.put(state, AnimationClip.uniform(state.getPlayMode(),
                 List.of(new TextureRegion(), new TextureRegion()), FRAME_DURATION));
         }
     }
 
     @Override
-    public AnimationClip getClip(PlayerStates state) {
+    public AnimationClip getClip(AnimationState state) {
         return clips.get(state);
     }
 

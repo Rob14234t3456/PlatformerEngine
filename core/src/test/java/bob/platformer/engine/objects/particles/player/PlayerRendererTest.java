@@ -8,12 +8,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static bob.platformer.engine.objects.particles.player.AnimationState.IDLE;
+import static bob.platformer.engine.objects.particles.player.AnimationState.WALK;
 import static bob.platformer.engine.objects.particles.player.PlayMode.LOOP;
 import static bob.platformer.engine.objects.particles.player.PlayerRenderer.FRAME_SIZE;
 import static bob.platformer.engine.objects.particles.player.PlayerRenderer.ORIGIN_X;
 import static bob.platformer.engine.objects.particles.player.PlayerRenderer.ORIGIN_Y;
-import static bob.platformer.engine.objects.particles.player.PlayerStates.IDLE;
-import static bob.platformer.engine.objects.particles.player.PlayerStates.WALKING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.data.Offset.offset;
@@ -73,7 +73,7 @@ class PlayerRendererTest {
     void drawAnchorsTheQuadSoThatTheGivenPositionIsTheFeetPivot() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, IDLE, 3f, 2f, 0f, 0f, 1f, 1f, 0f);
+        renderer.draw(batch, IDLE, 3f, 2f, 1f, 0f, 1f, 1f, 0f);
 
         assertThat(floatArgument(ARG_X)).isCloseTo(3f - 0.32f, offset(1e-5f));
         assertThat(floatArgument(ARG_Y)).isCloseTo(2f - 0.05f, offset(1e-5f));
@@ -85,7 +85,7 @@ class PlayerRendererTest {
     void drawUsesAUniformSquareQuadForTheSixtyFourPixelFrames() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, IDLE, 0f, 0f, 0f, 0f, 1f, 1f, 0f);
+        renderer.draw(batch, IDLE, 0f, 0f, 1f, 0f, 1f, 1f, 0f);
 
         assertThat(floatArgument(ARG_WIDTH)).isCloseTo(0.64f, offset(1e-5f));
         assertThat(floatArgument(ARG_HEIGHT)).isCloseTo(0.64f, offset(1e-5f));
@@ -102,29 +102,27 @@ class PlayerRendererTest {
     void drawTakesTheFrameFromTheGivenStatesAnimation() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, WALKING, 0f, 0f, 0f, 0f, 1f, 1f, 0f);
+        renderer.draw(batch, WALK, 0f, 0f, 1f, 0f, 1f, 1f, 0f);
 
-        verify(animationSource).getClip(WALKING);
+        verify(animationSource).getClip(WALK);
         assertThat(drawArguments[ARG_REGION]).isSameAs(firstFrame);
     }
 
     @Test
-    void movingRightDrawsWithPositiveScaleX() {
+    void facingRightDrawsWithPositiveScaleX() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, WALKING, 0f, 0f, 5f, 0f, 1f, 1f, 0f);
+        renderer.draw(batch, WALK, 0f, 0f, 1f, 0f, 1f, 1f, 0f);
 
-        assertThat(renderer.getFacing()).isEqualTo(1f);
         assertThat(floatArgument(ARG_SCALE_X)).isCloseTo(1f, offset(1e-5f));
     }
 
     @Test
-    void movingLeftDrawsWithNegativeScaleXRatherThanFlippingTheSharedRegion() {
+    void facingLeftDrawsWithNegativeScaleXRatherThanFlippingTheSharedRegion() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, WALKING, 0f, 0f, -5f, 0f, 1f, 1f, 0f);
+        renderer.draw(batch, WALK, 0f, 0f, -1f, 0f, 1f, 1f, 0f);
 
-        assertThat(renderer.getFacing()).isEqualTo(-1f);
         assertThat(floatArgument(ARG_SCALE_X)).isCloseTo(-1f, offset(1e-5f));
         assertThat(firstFrame.isFlipX())
             .as("the atlas-owned region must never be mutated")
@@ -133,21 +131,21 @@ class PlayerRendererTest {
     }
 
     @Test
-    void facingIsHeldWhileStandingStill() {
+    void facingIsWhateverTheCallerPassesRatherThanSomethingTheRendererRemembers() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, WALKING, 0f, 0f, -5f, 0f, 1f, 1f, 0f);
-        renderer.draw(batch, IDLE, 0f, 0f, 0f, 0f, 1f, 1f, 0f);
-
-        assertThat(renderer.getFacing()).isEqualTo(-1f);
+        renderer.draw(batch, WALK, 0f, 0f, -1f, 0f, 1f, 1f, 0f);
         assertThat(floatArgument(ARG_SCALE_X)).isCloseTo(-1f, offset(1e-5f));
+
+        renderer.draw(batch, IDLE, 0f, 0f, 1f, 0f, 1f, 1f, 0f);
+        assertThat(floatArgument(ARG_SCALE_X)).isCloseTo(1f, offset(1e-5f));
     }
 
     @Test
     void scaleAndRotationArePassedThroughToTheDrawCall() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, IDLE, 0f, 0f, 0f, 0f, 1.25f, 0.8f, 15f);
+        renderer.draw(batch, IDLE, 0f, 0f, 1f, 0f, 1.25f, 0.8f, 15f);
 
         assertThat(floatArgument(ARG_SCALE_X)).isCloseTo(1.25f, offset(1e-5f));
         assertThat(floatArgument(ARG_SCALE_Y)).isCloseTo(0.8f, offset(1e-5f));
@@ -158,7 +156,7 @@ class PlayerRendererTest {
     void horizontalScaleCombinesWithFacing() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, WALKING, 0f, 0f, -5f, 0f, 1.25f, 1f, 0f);
+        renderer.draw(batch, WALK, 0f, 0f, -1f, 0f, 1.25f, 1f, 0f);
 
         assertThat(floatArgument(ARG_SCALE_X)).isCloseTo(-1.25f, offset(1e-5f));
     }
@@ -167,10 +165,10 @@ class PlayerRendererTest {
     void animationTimeAdvancesByTheGivenDelta() {
         PlayerRenderer renderer = new PlayerRenderer(animationSource);
 
-        renderer.draw(batch, IDLE, 0f, 0f, 0f, 0f, 1f, 1f, 0f);
+        renderer.draw(batch, IDLE, 0f, 0f, 1f, 0f, 1f, 1f, 0f);
         assertThat(drawArguments[ARG_REGION]).isSameAs(firstFrame);
 
-        renderer.draw(batch, IDLE, 0f, 0f, 0f, FRAME_DURATION, 1f, 1f, 0f);
+        renderer.draw(batch, IDLE, 0f, 0f, 1f, FRAME_DURATION, 1f, 1f, 0f);
         assertThat(drawArguments[ARG_REGION]).isSameAs(secondFrame);
     }
 
