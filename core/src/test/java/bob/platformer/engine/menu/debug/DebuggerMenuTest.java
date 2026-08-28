@@ -42,7 +42,7 @@ class DebuggerMenuTest extends AcceptanceTest {
         Viewport viewport = mock(Viewport.class);
         when(viewport.unproject(any(Vector2.class))).thenAnswer(invocation -> {
             Vector2 screenCoords = invocation.getArgument(0);
-            return screenCoords.set(12.5f, 34.5f);
+            return screenCoords.set(12.5f, 14.5f);
         });
 
         DebuggerMenu debuggerMenu = new DebuggerMenu(viewport, playerCamera());
@@ -57,7 +57,7 @@ class DebuggerMenuTest extends AcceptanceTest {
 
         assertThat(cameraViewport.getCamera().position.x).isCloseTo(12.5f, offset(0.0001f));
         assertThat(cameraViewport.getCamera().position.y)
-            .isCloseTo(34.5f + PlayerCamera.VERTICAL_BIAS, offset(0.0001f));
+            .isCloseTo(14.5f + PlayerCamera.VERTICAL_BIAS, offset(0.0001f));
     }
 
     @Test
@@ -67,7 +67,7 @@ class DebuggerMenuTest extends AcceptanceTest {
         when(Gdx.input.getY()).thenReturn(200);
         when(viewport.unproject(any(Vector2.class))).thenAnswer(invocation -> {
             Vector2 screenCoords = invocation.getArgument(0);
-            return screenCoords.set(12.5f, 34.5f);
+            return screenCoords.set(12.5f, 14.5f);
         });
 
         DebuggerMenu debuggerMenu = new DebuggerMenu(viewport, playerCamera());
@@ -82,7 +82,7 @@ class DebuggerMenuTest extends AcceptanceTest {
         debuggerMenu.getPointedOption().runAction();
 
         assertThat(player.getX()).isCloseTo(12.5f, offset(0.0001f));
-        assertThat(player.getY()).isCloseTo(34.5f, offset(0.0001f));
+        assertThat(player.getY()).isCloseTo(14.5f, offset(0.0001f));
     }
 
     private String rowStartingWith(DebuggerMenu menu, String prefix) {

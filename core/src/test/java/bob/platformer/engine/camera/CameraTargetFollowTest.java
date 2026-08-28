@@ -66,74 +66,74 @@ class CameraTargetFollowTest extends AcceptanceTest {
 
     @Test
     void aSingleTargetFollowsThePlayerExactlyAsBefore() {
-        Player player = createPlayerAt(3f, 2f);
-        placeCameraAt(3f, 2f);
+        Player player = createPlayerAt(12f, 12f);
+        placeCameraAt(12f, 12f);
 
         run(2f, 1f / 60f);
 
-        assertThat(camera().position.x).isEqualTo(3f);
-        assertThat(camera().position.y).isEqualTo(2f);
+        assertThat(camera().position.x).isEqualTo(12f);
+        assertThat(camera().position.y).isEqualTo(12f);
 
-        player.setPosition(23f, 2f);
+        player.setPosition(32f, 12f);
         run(4f, 1f / 240f);
 
-        assertThat(camera().position.x).isCloseTo(23f - Deadzone.HALF_WIDTH, within(1e-3f));
+        assertThat(camera().position.x).isCloseTo(32f - Deadzone.HALF_WIDTH, within(1e-3f));
     }
 
     @Test
     void twoEqualWeightTargetsFocusOnTheirMidpoint() {
-        createPlayerAt(0f, 2f);
-        createTargetAt(20f, 2f, 1f);
-        placeCameraAt(0f, 2f);
+        createPlayerAt(12f, 12f);
+        createTargetAt(32f, 12f, 1f);
+        placeCameraAt(12f, 12f);
 
         run(6f, 1f / 240f);
 
-        assertThat(camera().position.x).isCloseTo(10f - Deadzone.HALF_WIDTH, within(1e-3f));
+        assertThat(camera().position.x).isCloseTo(22f - Deadzone.HALF_WIDTH, within(1e-3f));
     }
 
     @Test
     void unequalWeightsBiasTheFocusProportionally() {
-        createPlayerAt(0f, 2f);
-        createTargetAt(20f, 2f, 3f);
-        placeCameraAt(0f, 2f);
+        createPlayerAt(12f, 12f);
+        createTargetAt(32f, 12f, 3f);
+        placeCameraAt(12f, 12f);
 
         run(6f, 1f / 240f);
 
-        assertThat(camera().position.x).isCloseTo(15f - Deadzone.HALF_WIDTH, within(1e-3f));
+        assertThat(camera().position.x).isCloseTo(27f - Deadzone.HALF_WIDTH, within(1e-3f));
     }
 
     @Test
     void anInactiveTargetContributesNothing() {
-        createPlayerAt(0f, 2f);
-        Particle other = createTargetAt(20f, 2f, 1f);
+        createPlayerAt(12f, 12f);
+        Particle other = createTargetAt(32f, 12f, 1f);
         targetOf(other).active = false;
-        placeCameraAt(0f, 2f);
+        placeCameraAt(12f, 12f);
 
         run(6f, 1f / 240f);
 
-        assertThat(camera().position.x).isEqualTo(0f);
+        assertThat(camera().position.x).isEqualTo(12f);
     }
 
     @Test
     void offsetsShiftATargetsContributionBeforeWeighting() {
-        Player player = createPlayerAt(0f, 2f);
+        Player player = createPlayerAt(12f, 12f);
         CameraTarget playerTarget =
                 PhysicsWorld.getInstance().world().get(player.getEntity(), CameraTarget.class);
         playerTarget.offsetX = 20f;
         playerTarget.offsetY = 6f;
-        placeCameraAt(0f, 2f);
+        placeCameraAt(12f, 12f);
 
         run(6f, 1f / 240f);
 
-        assertThat(camera().position.x).isCloseTo(20f - Deadzone.HALF_WIDTH, within(1e-3f));
+        assertThat(camera().position.x).isCloseTo(32f - Deadzone.HALF_WIDTH, within(1e-3f));
         assertThat(camera().position.y)
-                .isCloseTo(8f + VERTICAL_BIAS - Deadzone.HALF_HEIGHT, within(1e-3f));
+                .isCloseTo(18f + VERTICAL_BIAS - Deadzone.HALF_HEIGHT, within(1e-3f));
     }
 
     @Test
     void allInactiveTargetsHoldTheFocusWhereItWas() {
-        Player player = createPlayerAt(0f, 2f);
-        placeCameraAt(0f, 2f);
+        Player player = createPlayerAt(12f, 12f);
+        placeCameraAt(12f, 12f);
         run(2f, 1f / 240f);
 
         float settledX = camera().position.x;
@@ -149,8 +149,8 @@ class CameraTargetFollowTest extends AcceptanceTest {
 
     @Test
     void noTargetsAtAllHoldsTheFocusWhereItWas() {
-        createPlayerAt(0f, 2f);
-        placeCameraAt(0f, 2f);
+        createPlayerAt(12f, 12f);
+        placeCameraAt(12f, 12f);
         run(2f, 1f / 240f);
 
         float settledX = camera().position.x;
@@ -165,19 +165,19 @@ class CameraTargetFollowTest extends AcceptanceTest {
 
     @Test
     void aTargetAddedLaterIsPickedUpOnTheNextUpdate() {
-        createPlayerAt(0f, 2f);
-        placeCameraAt(0f, 2f);
+        createPlayerAt(12f, 12f);
+        placeCameraAt(12f, 12f);
         run(2f, 1f / 240f);
 
-        assertThat(camera().position.x).isEqualTo(0f);
+        assertThat(camera().position.x).isEqualTo(12f);
 
-        createTargetAt(20f, 2f, 1f);
+        createTargetAt(32f, 12f, 1f);
         playerCamera.update(1f / 240f);
 
-        assertThat(camera().position.x).isGreaterThan(0f);
+        assertThat(camera().position.x).isGreaterThan(12f);
 
         run(6f, 1f / 240f);
 
-        assertThat(camera().position.x).isCloseTo(10f - Deadzone.HALF_WIDTH, within(1e-3f));
+        assertThat(camera().position.x).isCloseTo(22f - Deadzone.HALF_WIDTH, within(1e-3f));
     }
 }

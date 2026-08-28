@@ -27,8 +27,8 @@ class PlayerCameraZoomTest extends AcceptanceTest {
     private void createStationaryPlayer() {
         Player player = Player.createForTesting(new FakeAnimationSource());
         Player.setInstanceForTesting(player);
-        player.setPosition(3f, 2f);
-        camera().position.set(3f, 2f + PlayerCamera.VERTICAL_BIAS, 0f);
+        player.setPosition(20f, 12f);
+        camera().position.set(20f, 12f + PlayerCamera.VERTICAL_BIAS, 0f);
         camera().update();
     }
 
