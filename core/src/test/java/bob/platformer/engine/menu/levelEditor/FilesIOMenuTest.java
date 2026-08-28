@@ -1,5 +1,6 @@
 package bob.platformer.engine.menu.levelEditor;
 
+import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.files.LevelSaver;
 import bob.platformer.engine.files.Paths;
 import bob.platformer.engine.menu.MenuOption;
@@ -10,6 +11,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import org.junit.jupiter.api.Test;
 import testsupport.AcceptanceTest;
 
@@ -24,7 +26,7 @@ class FilesIOMenuTest extends AcceptanceTest {
 
     @Test
     void firstTwoOptionsAreSaveAndLoadLevel() {
-        FilesIOMenu filesIOMenu = new FilesIOMenu();
+        FilesIOMenu filesIOMenu = new FilesIOMenu(new PlayerCamera(new ExtendViewport(12, 8)));
         Menus.selectMenu(filesIOMenu);
 
         assertThat(filesIOMenu.getPointedOption().displayText().get()).isEqualTo("Save Level");
@@ -37,7 +39,7 @@ class FilesIOMenuTest extends AcceptanceTest {
 
     @Test
     void generatesOneLoadLevelOptionPerLevelDirectoryFixture() {
-        FilesIOMenu filesIOMenu = new FilesIOMenu();
+        FilesIOMenu filesIOMenu = new FilesIOMenu(new PlayerCamera(new ExtendViewport(12, 8)));
         Menus.selectMenu(filesIOMenu);
 
         List<String> optionLabels = new ArrayList<>();
@@ -61,7 +63,7 @@ class FilesIOMenuTest extends AcceptanceTest {
 
     @Test
     void saveLevelOptionWritesTheCurrentSolidsToFile() {
-        FilesIOMenu filesIOMenu = new FilesIOMenu();
+        FilesIOMenu filesIOMenu = new FilesIOMenu(new PlayerCamera(new ExtendViewport(12, 8)));
         Solid solid = Solids.createSolid();
         solid.addVertex(new Vector2(1f, 1f));
         solid.addVertex(new Vector2(2f, 2f));
@@ -81,7 +83,7 @@ class FilesIOMenuTest extends AcceptanceTest {
     void loadLevelOptionIsWiredToTheDefaultSaveFilename() {
         LevelSaver.saveSolidsToFile(FilesIOMenu.DEFAULT_SAVE_FILENAME, Solids.getInstance().getSolids());
 
-        FilesIOMenu filesIOMenu = new FilesIOMenu();
+        FilesIOMenu filesIOMenu = new FilesIOMenu(new PlayerCamera(new ExtendViewport(12, 8)));
         Menus.selectMenu(filesIOMenu);
         when(Gdx.input.isKeyJustPressed(Input.Keys.DOWN)).thenReturn(true);
         filesIOMenu.controls();

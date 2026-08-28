@@ -2,6 +2,7 @@ package bob.platformer.engine.camera;
 
 import bob.platformer.engine.objects.particles.player.Player;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,7 @@ class PlayerCameraTest extends AcceptanceTest {
     private Camera camera() {
         return viewport.getCamera();
     }
+
 
     private void run(float seconds, float delta) {
         int steps = Math.round(seconds / delta);
@@ -145,6 +147,71 @@ class PlayerCameraTest extends AcceptanceTest {
         assertThat(Player.hasInstance()).isFalse();
 
         run(2f, 1f / 60f);
+
+        assertThat(camera().position.x).isEqualTo(3f);
+        assertThat(camera().position.y).isEqualTo(2f);
+        assertThat(Player.hasInstance()).isFalse();
+    }
+
+    @Test
+    void snapToTargetPlacesTheCameraOnTheTargetImmediately() {
+        createPlayerAt(3f, 2f);
+        placeCameraAt(-30f, 40f);
+
+        playerCamera.snapToTarget();
+
+        assertThat(camera().position.x).isEqualTo(3f);
+        assertThat(camera().position.y).isEqualTo(2f + VERTICAL_BIAS);
+        assertThat(camera().position.z).isEqualTo(0f);
+    }
+
+    @Test
+    void aSnappedCameraIsAlreadyAtRestSoTheNextUpdateDoesNotMoveIt() {
+        createPlayerAt(3f, 2f);
+        placeCameraAt(-30f, 40f);
+
+        playerCamera.snapToTarget();
+        float snappedX = camera().position.x;
+        float snappedY = camera().position.y;
+
+        run(2f, 1f / 60f);
+
+        assertThat(camera().position.x).isEqualTo(snappedX);
+        assertThat(camera().position.y).isEqualTo(snappedY);
+    }
+
+    @Test
+    void snapAppliesTheVerticalBiasSoSettlingDoesNotDriftVertically() {
+        createPlayerAt(3f, 2f);
+        placeCameraAt(3f, 2f);
+
+        playerCamera.snapToTarget();
+        run(4f, 1f / 240f);
+
+        assertThat(camera().position.y).isCloseTo(2f + VERTICAL_BIAS, within(1e-4f));
+    }
+
+    @Test
+    void snapCentresThePlayerInTheDeadzoneRatherThanLeavingItAtTheEdge() {
+        Player player = createPlayerAt(3f, 2f);
+        placeCameraAt(3f, 2f);
+        player.setPosition(23f, 2f);
+
+        playerCamera.snapToTarget();
+
+        assertThat(camera().position.x).isEqualTo(23f);
+        assertThat(camera().position.x).isNotEqualTo(23f - Deadzone.HALF_WIDTH);
+        assertThat(new Deadzone().contains(
+                new Vector2(camera().position.x, camera().position.y), 23f, 2f + VERTICAL_BIAS)).isTrue();
+    }
+
+    @Test
+    void snapToTargetDoesNothingWhenThereIsNoPlayer() {
+        placeCameraAt(3f, 2f);
+
+        assertThat(Player.hasInstance()).isFalse();
+
+        playerCamera.snapToTarget();
 
         assertThat(camera().position.x).isEqualTo(3f);
         assertThat(camera().position.y).isEqualTo(2f);

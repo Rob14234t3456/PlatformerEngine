@@ -55,9 +55,9 @@ public class Main extends ApplicationAdapter {
         player = Player.getInstance();
         player.setPosition(1, 5);
 
-        new DebuggerMenu(viewport);
+        new DebuggerMenu(viewport, playerCamera);
         new EditorMenu(viewport);
-        new FilesIOMenu();
+        new FilesIOMenu(playerCamera);
 
         // test solids
         Solid solid;

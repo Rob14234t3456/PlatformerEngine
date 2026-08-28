@@ -1,5 +1,6 @@
 package bob.platformer.engine.menu.levelEditor;
 
+import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.files.LevelDirectory;
 import bob.platformer.engine.files.LevelLoader;
 import bob.platformer.engine.files.LevelSaver;
@@ -17,8 +18,12 @@ public class FilesIOMenu extends AbstractMenu {
 
     public static final String DEFAULT_SAVE_FILENAME = "tmp.csv";
 
-    public FilesIOMenu() {
+    private final PlayerCamera playerCamera;
+
+    public FilesIOMenu(PlayerCamera playerCamera) {
         super(Input.Keys.F3);
+
+        this.playerCamera = playerCamera;
 
         addOption(
             new MenuOption(
@@ -28,14 +33,24 @@ public class FilesIOMenu extends AbstractMenu {
         addOption(
             new MenuOption(
                 () -> "Load Level",
-                () -> LevelLoader.loadLevel(DEFAULT_SAVE_FILENAME)));
+                () -> loadLevel(DEFAULT_SAVE_FILENAME)));
 
         FileHandle levelsFile = LevelDirectory.levelsDirectory();
         Arrays.stream(levelsFile.list()).forEach(file ->
             addOption(
                 new MenuOption(
                     () -> "loadLevel: " + file.name(),
-                    () -> LevelLoader.loadLevel(file))));
+                    () -> loadLevel(file))));
+    }
+
+    private void loadLevel(String levelName) {
+        LevelLoader.loadLevel(levelName);
+        playerCamera.snapToTarget();
+    }
+
+    private void loadLevel(FileHandle levelFile) {
+        LevelLoader.loadLevel(levelFile);
+        playerCamera.snapToTarget();
     }
 
 

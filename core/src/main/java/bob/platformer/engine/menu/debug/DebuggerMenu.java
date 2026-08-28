@@ -1,5 +1,6 @@
 package bob.platformer.engine.menu.debug;
 
+import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.menu.AbstractMenu;
 import bob.platformer.engine.menu.MenuOption;
 import bob.platformer.engine.objects.particles.player.Player;
@@ -19,13 +20,16 @@ public class DebuggerMenu extends AbstractMenu {
 
     private final Player player;
 
-    public DebuggerMenu(Viewport viewport) {
+    private final PlayerCamera playerCamera;
+
+    public DebuggerMenu(Viewport viewport, PlayerCamera playerCamera) {
 
         super(Input.Keys.F1);
 
         player = Player.getInstance();
 
         this.viewport = viewport;
+        this.playerCamera = playerCamera;
 
         addOption(new MenuOption(() -> "Player x:" + (player.getX()), this::doNothing));
         addOption(new MenuOption(() -> "Player y:" + (player.getY()), this::doNothing));
@@ -44,6 +48,7 @@ public class DebuggerMenu extends AbstractMenu {
 
         Vector2 worldMousePosition = viewport.unproject(new Vector2(Gdx.input.getX(), Gdx.input.getY()));
         player.setPosition(worldMousePosition.x, worldMousePosition.y);
+        playerCamera.snapToTarget();
     }
 
     private void screenshot() {

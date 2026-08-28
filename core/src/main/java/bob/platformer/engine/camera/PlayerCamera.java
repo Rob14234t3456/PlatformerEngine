@@ -45,6 +45,20 @@ public class PlayerCamera {
         camera.update();
     }
 
+    public void snapToTarget() {
+        if (!Player.hasInstance()) {
+            return;
+        }
+
+        computeFocus(focus);
+        target.set(focus);
+        clampToBounds(target);
+
+        Camera camera = viewport.getCamera();
+        camera.position.set(target.x, target.y, 0f);
+        camera.update();
+    }
+
     private void computeFocus(Vector2 out) {
         World world = PhysicsWorld.getInstance().world();
         world.entitiesWithInto(CameraTarget.class, targetEntities);
