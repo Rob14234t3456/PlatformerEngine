@@ -8,6 +8,7 @@ import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -22,6 +23,9 @@ public class PlayerCamera {
     private static final float ZOOM_STEP = 1.25f;
     private static final float ZOOM_STIFFNESS = 8f;
 
+    private static final float CONFINER_WIDTH = 40f;
+    private static final float CONFINER_HEIGHT = 24f;
+
     public static final float VERTICAL_BIAS = .75f;
 
     private final OrthographicCamera camera;
@@ -31,6 +35,7 @@ public class PlayerCamera {
     private final Vector2 target = new Vector2();
     private final Vector2 targetPosition = new Vector2();
     private final IntArray targetEntities = new IntArray();
+    private final Rectangle confiner = new Rectangle();
 
     private float zoomTarget = DEFAULT_ZOOM;
     private boolean deadzoneOverlayEnabled = false;
@@ -38,6 +43,7 @@ public class PlayerCamera {
     public PlayerCamera(Viewport viewport) {
         this.camera = (OrthographicCamera) viewport.getCamera();
         this.camera.zoom = DEFAULT_ZOOM;
+        populateConfiner();
     }
 
     public void update(float delta) {
@@ -63,11 +69,12 @@ public class PlayerCamera {
             return;
         }
 
+        camera.zoom = zoomTarget;
+
         computeFocus(focus);
         target.set(focus);
         clampToBounds(target);
 
-        camera.zoom = zoomTarget;
         camera.position.set(target.x, target.y, 0f);
         camera.update();
     }
@@ -169,6 +176,24 @@ public class PlayerCamera {
         return true;
     }
 
+    private void populateConfiner() {
+        confiner.set(0f, 0f, CONFINER_WIDTH, CONFINER_HEIGHT);
+    }
+
     private void clampToBounds(Vector2 target) {
+        float halfWidth = camera.viewportWidth * camera.zoom * .5f;
+        float halfHeight = camera.viewportHeight * camera.zoom * .5f;
+
+        float minX = confiner.x + halfWidth;
+        float maxX = confiner.x + confiner.width - halfWidth;
+        target.x = minX > maxX
+                ? confiner.x + confiner.width * .5f
+                : MathUtils.clamp(target.x, minX, maxX);
+
+        float minY = confiner.y + halfHeight;
+        float maxY = confiner.y + confiner.height - halfHeight;
+        target.y = minY > maxY
+                ? confiner.y + confiner.height * .5f
+                : MathUtils.clamp(target.y, minY, maxY);
     }
 }
