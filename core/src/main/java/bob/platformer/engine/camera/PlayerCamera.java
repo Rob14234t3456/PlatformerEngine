@@ -30,6 +30,10 @@ public class PlayerCamera {
 
     private static final float VELOCITY_SMOOTHING = 4f;
 
+    private static final float MAX_OFFSET = 4f;
+    private static final float SENSITIVITY = 1f;
+    private static final float LOOK_STIFFNESS = 10f;
+
     private final OrthographicCamera camera;
     private final Deadzone deadzone = new Deadzone();
     private final Vector2 position = new Vector2();
@@ -40,6 +44,8 @@ public class PlayerCamera {
     private final Rectangle confiner = new Rectangle();
     private final Vector2 smoothedVelocity = new Vector2();
     private final Vector2 rawVelocity = new Vector2();
+    private final Vector2 lookOffset = new Vector2();
+    private final Vector2 lookOffsetTarget = new Vector2();
 
     private float zoomTarget = DEFAULT_ZOOM;
     private boolean deadzoneOverlayEnabled = false;
@@ -62,9 +68,14 @@ public class PlayerCamera {
 
         camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
 
+        deadzone.halfWidth = Deadzone.HALF_WIDTH * camera.zoom;
+        deadzone.halfHeight = Deadzone.HALF_HEIGHT * camera.zoom;
+
         position.set(camera.position.x, camera.position.y);
 
         computeFocus(focus);
+        Damping.towards(lookOffset, lookOffsetTarget, LOOK_STIFFNESS, delta);
+        focus.add(lookOffset);
         deadzone.solve(position, focus.x, focus.y, target);
         clampToBounds(target);
 
@@ -117,6 +128,14 @@ public class PlayerCamera {
 
     public Vector2 getFocus() {
         return focus;
+    }
+
+    public void addLookOffset(float dx, float dy) {
+        lookOffsetTarget.add(dx, dy).limit(MAX_OFFSET);
+    }
+
+    public void releaseLook() {
+        lookOffsetTarget.setZero();
     }
 
     public boolean isFreeLookActive() {

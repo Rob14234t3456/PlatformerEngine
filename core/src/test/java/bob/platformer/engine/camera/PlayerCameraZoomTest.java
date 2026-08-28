@@ -2,15 +2,21 @@ package bob.platformer.engine.camera;
 
 import bob.platformer.engine.objects.particles.player.Player;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import testsupport.AcceptanceTest;
 import testsupport.FakeAnimationSource;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class PlayerCameraZoomTest extends AcceptanceTest {
 
@@ -153,5 +159,91 @@ class PlayerCameraZoomTest extends AcceptanceTest {
         playerCamera.snapToTarget();
 
         assertThat(playerCamera.getZoom()).isEqualTo(2f);
+    }
+
+    private float[] deadzoneExtents() {
+        if (!playerCamera.isDeadzoneOverlayEnabled()) {
+            playerCamera.toggleDeadzoneOverlay();
+        }
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        ArgumentCaptor<Float> args = ArgumentCaptor.forClass(Float.class);
+        playerCamera.drawDebug(shapeRenderer);
+        verify(shapeRenderer).rect(args.capture(), args.capture(), args.capture(), args.capture());
+        List<Float> values = args.getAllValues();
+        return new float[] {values.get(2) / 2f, values.get(3) / 2f};
+    }
+
+    private void settleZoomAt(float target) {
+        playerCamera.setZoomTarget(target);
+        run(4f, 1f / 120f);
+    }
+
+    @Test
+    void atZoomOneTheDeadzoneExtentsEqualTheConstantsExactly() {
+        createStationaryPlayer();
+
+        run(0.5f, 1f / 60f);
+
+        float[] extents = deadzoneExtents();
+        assertThat(playerCamera.getZoom()).isEqualTo(1f);
+        assertThat(extents[0]).isEqualTo(Deadzone.HALF_WIDTH);
+        assertThat(extents[1]).isEqualTo(Deadzone.HALF_HEIGHT);
+    }
+
+    @Test
+    void atZoomTwoTheDeadzoneExtentsAreDoubledInWorldUnits() {
+        createStationaryPlayer();
+
+        settleZoomAt(2f);
+
+        float[] extents = deadzoneExtents();
+        assertThat(playerCamera.getZoom()).isCloseTo(2f, within(1e-3f));
+        assertThat(extents[0]).isCloseTo(2f * Deadzone.HALF_WIDTH, within(5e-3f));
+        assertThat(extents[1]).isCloseTo(2f * Deadzone.HALF_HEIGHT, within(5e-3f));
+        assertThat(extents[0]).isEqualTo(Deadzone.HALF_WIDTH * playerCamera.getZoom());
+        assertThat(extents[1]).isEqualTo(Deadzone.HALF_HEIGHT * playerCamera.getZoom());
+    }
+
+    @Test
+    void theDeadzoneKeepsAConstantFractionOfTheVisibleViewportAcrossTheZoomRange() {
+        createStationaryPlayer();
+
+        settleZoomAt(.5f);
+        float[] atMin = deadzoneExtents();
+        float fractionAtMin = 2f * atMin[0] / (camera().viewportWidth * playerCamera.getZoom());
+
+        settleZoomAt(2.5f);
+        float[] atMax = deadzoneExtents();
+        float fractionAtMax = 2f * atMax[0] / (camera().viewportWidth * playerCamera.getZoom());
+
+        assertThat(fractionAtMax).isCloseTo(fractionAtMin, within(1e-6f));
+    }
+
+    @Test
+    void aStationaryPlayerIsNotFollowedWhileTheCameraZoomsOut() {
+        createStationaryPlayer();
+        float restingX = camera().position.x;
+        float restingY = camera().position.y;
+
+        settleZoomAt(2.5f);
+
+        assertThat(playerCamera.getZoom()).isGreaterThan(1f);
+        assertThat(camera().position.x).isEqualTo(restingX);
+        assertThat(camera().position.y).isEqualTo(restingY);
+    }
+
+    @Test
+    void aPlayerAtTheDeadzoneEdgeIsFollowedWhenTheCameraZoomsIn() {
+        Player player = Player.createForTesting(new FakeAnimationSource());
+        Player.setInstanceForTesting(player);
+        player.setPosition(20f + Deadzone.HALF_WIDTH, 12f);
+        camera().position.set(20f, 12f + PlayerCamera.VERTICAL_BIAS, 0f);
+        camera().update();
+
+        float startX = camera().position.x;
+        settleZoomAt(.5f);
+
+        assertThat(playerCamera.getZoom()).isLessThan(1f);
+        assertThat(camera().position.x).isGreaterThan(startX + 1e-3f);
     }
 }
