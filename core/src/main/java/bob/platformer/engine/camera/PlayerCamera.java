@@ -28,6 +28,8 @@ public class PlayerCamera {
 
     public static final float VERTICAL_BIAS = .75f;
 
+    private static final float VELOCITY_SMOOTHING = 4f;
+
     private final OrthographicCamera camera;
     private final Deadzone deadzone = new Deadzone();
     private final Vector2 position = new Vector2();
@@ -36,6 +38,8 @@ public class PlayerCamera {
     private final Vector2 targetPosition = new Vector2();
     private final IntArray targetEntities = new IntArray();
     private final Rectangle confiner = new Rectangle();
+    private final Vector2 smoothedVelocity = new Vector2();
+    private final Vector2 rawVelocity = new Vector2();
 
     private float zoomTarget = DEFAULT_ZOOM;
     private boolean deadzoneOverlayEnabled = false;
@@ -49,6 +53,11 @@ public class PlayerCamera {
     public void update(float delta) {
         if (!Player.hasInstance()) {
             return;
+        }
+
+        if (Player.getInstance().getRow() < PhysicsWorld.getInstance().particles().rowCount()) {
+            rawVelocity.set(Player.getInstance().getVx(), Player.getInstance().getVy());
+            Damping.towards(smoothedVelocity, rawVelocity, VELOCITY_SMOOTHING, delta);
         }
 
         camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
@@ -131,6 +140,10 @@ public class PlayerCamera {
                 camera.position.y - deadzone.halfHeight,
                 deadzone.halfWidth * 2f,
                 deadzone.halfHeight * 2f);
+    }
+
+    public Vector2 getSmoothedVelocity() {
+        return smoothedVelocity;
     }
 
     public float getZoom() {
