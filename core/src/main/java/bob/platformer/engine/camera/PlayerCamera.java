@@ -61,6 +61,8 @@ public class PlayerCamera {
     private float lookAheadTarget;
     private float fallPan;
     private float zoomTarget = DEFAULT_ZOOM;
+    private float playerZoomTarget = DEFAULT_ZOOM;
+    private CameraZone previousZone;
     private boolean deadzoneOverlayEnabled = false;
     private boolean freeLookActive = false;
 
@@ -80,6 +82,7 @@ public class PlayerCamera {
             Damping.towards(smoothedVelocity, rawVelocity, VELOCITY_SMOOTHING, delta);
         }
 
+        arbitrateZoom();
         camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
 
         float verticalScale = Player.getInstance().isGrounded() ? 1f : AIRBORNE_DEADZONE_SCALE;
@@ -126,7 +129,7 @@ public class PlayerCamera {
     }
 
     public void stepZoom(int steps) {
-        float value = zoomTarget;
+        float value = overridingZone() == null ? zoomTarget : playerZoomTarget;
         for (int i = 0; i < steps; i++) {
             value *= ZOOM_STEP;
         }
@@ -141,7 +144,10 @@ public class PlayerCamera {
     }
 
     public void setZoomTarget(float value) {
-        zoomTarget = MathUtils.clamp(value, MIN_ZOOM, MAX_ZOOM);
+        playerZoomTarget = MathUtils.clamp(value, MIN_ZOOM, MAX_ZOOM);
+        if (overridingZone() == null) {
+            zoomTarget = playerZoomTarget;
+        }
     }
 
     public float getX() {
@@ -204,7 +210,41 @@ public class PlayerCamera {
     }
 
     protected float verticalBias() {
+        CameraZone zone = activeZone();
+        if (zone != null && zone.hasVerticalBias) {
+            return zone.verticalBias;
+        }
         return LevelLoader.getLevelProperties().verticalBias;
+    }
+
+    private CameraZone activeZone() {
+        if (!Player.hasInstance()) {
+            return null;
+        }
+        Player player = Player.getInstance();
+        if (player.getRow() >= PhysicsWorld.getInstance().particles().rowCount()) {
+            return null;
+        }
+        return CameraZones.getInstance().zoneAt(player.getX(), player.getY());
+    }
+
+    private CameraZone overridingZone() {
+        CameraZone zone = activeZone();
+        return zone != null && zone.hasZoom && zone.zoomControl == ZoomControl.OVERRIDE ? zone : null;
+    }
+
+    private void arbitrateZoom() {
+        CameraZone zone = activeZone();
+        boolean entering = zone != previousZone;
+
+        if (zone != null && zone.hasZoom) {
+            if (zone.zoomControl == ZoomControl.OVERRIDE || entering) {
+                zoomTarget = MathUtils.clamp(zone.zoom, MIN_ZOOM, MAX_ZOOM);
+            }
+        } else if (entering && previousZone != null) {
+            zoomTarget = playerZoomTarget;
+        }
+        previousZone = zone;
     }
 
     private void computeFocus(Vector2 out) {
