@@ -64,11 +64,54 @@ initialiser in place.
 
 ```json
 {
+  "zones": []
 }
 ```
 
-The schema is currently empty — this file establishes the mechanism only, and the first real property
-arrives with [C5-02](backlog/camera/part-5/02-vertical-bias-property.md).
+The only key in the schema so far is `zones`; the first scalar property arrives with
+[C5-02](backlog/camera/part-5/02-vertical-bias-property.md).
+
+### `zones` — camera zones
+
+`zones` is an ordered array of authored rectangles. Each becomes an entity in `PhysicsWorld`'s ECS
+`World` carrying a `CameraZone` component (`bob.platformer.engine.camera`), created by
+`CameraZones.loadZones` during `LevelLoader.loadLevel` and destroyed again on the next load — so a
+reload replaces a level's zones rather than accumulating them. The key is optional; a level without it
+loads with no zone entities and behaves exactly as one that predates the feature.
+
+```json
+{
+  "zones": [
+    { "x": 0, "y": 0, "width": 32, "height": 18, "verticalBias": 1.5 },
+    { "x": 24, "y": 0, "width": 40, "height": 24, "zoom": 1.8, "zoomControl": "OVERRIDE" }
+  ]
+}
+```
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `x`, `y` | float | `0` | World-space position of the rectangle's lower-left corner |
+| `width`, `height` | float | `0` | World-space extent from that corner |
+| `verticalBias` | float | *absent* | Overrides `PlayerCamera.VERTICAL_BIAS` while the player is inside |
+| `zoom` | float | *absent* | Zoom level applied while the player is inside |
+| `zoomControl` | `"UPHOLD"` \| `"OVERRIDE"` | `"UPHOLD"` | Whether the player may zoom away from the zone's `zoom` |
+
+`verticalBias` and `zoom` are **overrides, not a full replacement**: a zone that names only
+`verticalBias` must not silently force the zoom to a default-initialised `0`. Presence in the file is
+therefore recorded separately, as the `hasVerticalBias` / `hasZoom` flags on `CameraZone`, and the
+camera reads those flags rather than the values alone. An unknown key inside a zone object is warned
+about and skipped, exactly as at the top level; an unrecognised `zoomControl`, a `zones` value that is
+not an array, and a zone entry that is not an object are all hard failures.
+
+Containment is **inclusive on all four edges**, matching `Deadzone.contains`, and zones may overlap.
+When a point falls in more than one, **the first zone in level-file order wins** — file order is
+preserved by creating the zone entities in that order, and `CameraZones.zoneAt` sorts the query result
+by entity id (which `World` hands out monotonically) because `World.entitiesWithInto` does not itself
+promise an iteration order. Nothing blends between overlapping zones.
+
+Zones are hand-written today; authoring them in the editor is
+[C5-06](backlog/camera/part-5/06-zone-editor-tool.md), and what the camera does with the values is
+[C5-05](backlog/camera/part-5/05-zone-overrides.md).
 
 **Format choice: libGDX `Json`**, not a second CSV. Camera zones
 ([C5-04](backlog/camera/part-5/04-camera-zone-entities.md)) are nested, repeated, heterogeneous

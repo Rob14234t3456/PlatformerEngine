@@ -1,5 +1,6 @@
 package bob.platformer.engine.files;
 
+import bob.platformer.engine.camera.CameraZones;
 import bob.platformer.engine.objects.solids.Solid;
 import bob.platformer.engine.objects.solids.Solids;
 import com.badlogic.gdx.Gdx;
@@ -36,6 +37,7 @@ public class LevelLoader {
         }
 
         levelProperties = LevelProperties.load(levelFile);
+        CameraZones.loadZones(levelProperties.zones);
         loadSolids(levelFile);
     }
 
