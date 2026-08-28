@@ -1,8 +1,13 @@
 package bob.platformer.engine.camera;
 
+import bob.platformer.engine.ecs.ParticleRef;
+import bob.platformer.engine.ecs.World;
 import bob.platformer.engine.objects.particles.player.Player;
+import bob.platformer.engine.physics.ParticleTable;
+import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
 public class PlayerCamera {
@@ -16,6 +21,8 @@ public class PlayerCamera {
     private final Vector2 position = new Vector2();
     private final Vector2 focus = new Vector2();
     private final Vector2 target = new Vector2();
+    private final Vector2 targetPosition = new Vector2();
+    private final IntArray targetEntities = new IntArray();
 
     public PlayerCamera(Viewport viewport) {
         this.viewport = viewport;
@@ -39,8 +46,38 @@ public class PlayerCamera {
     }
 
     private void computeFocus(Vector2 out) {
-        Player player = Player.getInstance();
-        out.set(player.getX(), player.getY() + VERTICAL_BIAS);
+        World world = PhysicsWorld.getInstance().world();
+        world.entitiesWithInto(CameraTarget.class, targetEntities);
+
+        float sumX = 0f;
+        float sumY = 0f;
+        float sumWeight = 0f;
+
+        for (int i = 0; i < targetEntities.size; i++) {
+            int entity = targetEntities.get(i);
+            CameraTarget cameraTarget = world.get(entity, CameraTarget.class);
+            if (!cameraTarget.active || cameraTarget.weight <= 0f || !resolvePosition(entity, targetPosition)) {
+                continue;
+            }
+            sumX += (targetPosition.x + cameraTarget.offsetX) * cameraTarget.weight;
+            sumY += (targetPosition.y + cameraTarget.offsetY) * cameraTarget.weight;
+            sumWeight += cameraTarget.weight;
+        }
+
+        if (sumWeight > 0f) {
+            out.set(sumX / sumWeight, sumY / sumWeight + VERTICAL_BIAS);
+        }
+    }
+
+    private boolean resolvePosition(int entity, Vector2 out) {
+        PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
+        ParticleRef particleRef = physicsWorld.world().get(entity, ParticleRef.class);
+        if (particleRef == null) {
+            return false;
+        }
+        ParticleTable particles = physicsWorld.particles();
+        out.set(particles.x(particleRef.row), particles.y(particleRef.row));
+        return true;
     }
 
     private void clampToBounds(Vector2 target) {

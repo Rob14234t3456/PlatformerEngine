@@ -129,9 +129,18 @@ target switched off without removing the component, so a per-frame query's resul
 The player's entity carries one, registered in the `Player` constructor and cleared with the rest of
 the `World` on level unload, so a respawn or level change never leaves a stale target behind. A future
 entity type — a rideable vehicle, a cutscene marker, a second player — becomes camera-relevant purely
-by setting a `CameraTarget` on its own entity; no camera code changes to accommodate it. The camera
-still reads the followed *position* from `Player` directly today — consuming these components is a
-later step.
+by setting a `CameraTarget` on its own entity; no camera code changes to accommodate it.
+
+`PlayerCamera`'s focus point *is* defined by these components: every update it queries the active
+`CameraTarget`s through `entitiesWithInto` (into a buffer held as a field, so the query allocates
+nothing) and focuses on their weighted centroid, each target's position shifted by its
+`offsetX` / `offsetY` before being weighted. Targets that are inactive or carry a non-positive weight
+are skipped. With only the player carrying a target of weight `1f` and zero offsets the centroid is
+exactly the player's position, so the follow behaviour is unchanged from before the components were
+consumed. When no target contributes — none exist, all are inactive, or the total weight is zero —
+the focus holds its previous value rather than snapping to the origin, so a despawn/respawn gap does
+not throw the camera at `(0, 0)`. A target entity's position is resolved through its `ParticleRef`
+row in the `ParticleTable`, which is the same row `Player` reads its own position from.
 
 ## Main game loop
 
