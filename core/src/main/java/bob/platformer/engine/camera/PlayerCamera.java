@@ -2,6 +2,7 @@ package bob.platformer.engine.camera;
 
 import bob.platformer.engine.ecs.ParticleRef;
 import bob.platformer.engine.ecs.World;
+import bob.platformer.engine.files.LevelLoader;
 import bob.platformer.engine.objects.particles.player.Player;
 import bob.platformer.engine.physics.ParticleTable;
 import bob.platformer.engine.physics.PhysicsWorld;
@@ -203,7 +204,7 @@ public class PlayerCamera {
     }
 
     protected float verticalBias() {
-        return VERTICAL_BIAS;
+        return LevelLoader.getLevelProperties().verticalBias;
     }
 
     private void computeFocus(Vector2 out) {

@@ -1,6 +1,7 @@
 package bob.platformer.engine.files;
 
 import bob.platformer.engine.camera.CameraZone;
+import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.camera.ZoomControl;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.Array;
@@ -24,6 +25,8 @@ public class LevelProperties {
 
     private static final Set<String> ZONE_KEYS =
         Set.of("x", "y", "width", "height", "verticalBias", "zoom", "zoomControl");
+
+    public float verticalBias = PlayerCamera.VERTICAL_BIAS;
 
     public Array<CameraZone> zones = new Array<>();
 

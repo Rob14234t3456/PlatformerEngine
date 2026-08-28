@@ -64,12 +64,32 @@ initialiser in place.
 
 ```json
 {
+  "verticalBias": 0.75,
   "zones": []
 }
 ```
 
-The only key in the schema so far is `zones`; the first scalar property arrives with
-[C5-02](backlog/camera/part-5/02-vertical-bias-property.md).
+### `verticalBias` — camera vertical bias
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `verticalBias` | float | `PlayerCamera.VERTICAL_BIAS` (`0.75`, world units) | Offset between the camera focus and the player along the Y axis |
+
+A **positive** `verticalBias` moves the camera **up** relative to the player, so the player sits
+**below** screen centre and more of the level above is visible — the right default for a level built
+around ascending jumps. A **negative** value does the reverse, keeping the camera below the player so
+more of the level beneath is visible — this is the descending-into-a-pit case, and it is a supported
+value, not an edge case. A level with no `properties.json`, or one that omits the key, uses
+`PlayerCamera.VERTICAL_BIAS`.
+
+The value is in world units, deliberately not a fraction of the viewport: `ExtendViewport` changes
+the world height with the window's aspect ratio, so a fraction would place the camera differently on
+different monitors.
+
+Changing levels at runtime picks up the new bias without a restart. The bias feeds the camera focus
+point, which passes through the deadzone and position damping, so a mid-play level change produces a
+smooth drift rather than a jump; a level *load* additionally calls `PlayerCamera.snapToTarget()`,
+which places the camera correctly straight away.
 
 ### `zones` — camera zones
 
