@@ -34,6 +34,8 @@ public class PlayerCamera {
     private static final float LOOK_AHEAD_SPEED_REFERENCE = 8f;
     private static final float LOOK_AHEAD_STIFFNESS = 3f;
 
+    private static final float AIRBORNE_DEADZONE_SCALE = 4f;
+
     private static final float MAX_OFFSET = 4f;
     static final float SENSITIVITY = 1f;
     private static final float LOOK_STIFFNESS = 10f;
@@ -75,8 +77,9 @@ public class PlayerCamera {
 
         camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
 
+        float verticalScale = Player.getInstance().isGrounded() ? 1f : AIRBORNE_DEADZONE_SCALE;
         deadzone.halfWidth = Deadzone.HALF_WIDTH * camera.zoom;
-        deadzone.halfHeight = Deadzone.HALF_HEIGHT * camera.zoom;
+        deadzone.halfHeight = Deadzone.HALF_HEIGHT * camera.zoom * verticalScale;
 
         position.set(camera.position.x, camera.position.y);
 
@@ -188,6 +191,10 @@ public class PlayerCamera {
         return zoomTarget;
     }
 
+    protected float verticalBias() {
+        return VERTICAL_BIAS;
+    }
+
     private void computeFocus(Vector2 out) {
         World world = PhysicsWorld.getInstance().world();
         world.entitiesWithInto(CameraTarget.class, targetEntities);
@@ -208,7 +215,7 @@ public class PlayerCamera {
         }
 
         if (sumWeight > 0f) {
-            out.set(sumX / sumWeight, sumY / sumWeight + VERTICAL_BIAS);
+            out.set(sumX / sumWeight, sumY / sumWeight + verticalBias());
         }
     }
 
