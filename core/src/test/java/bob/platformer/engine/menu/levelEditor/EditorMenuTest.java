@@ -815,4 +815,43 @@ class EditorMenuTest extends AcceptanceTest {
         verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
     }
 
+    @Test
+    void polygonPreviewIsNotDrawnOnTheHudShapeSurface() {
+        Viewport worldViewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(worldViewport);
+        editorMenu.getPointedOption().runAction();
+        clickAt(worldViewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(worldViewport, editorMenu, new Vector2(2f, 0f));
+
+        Viewport hudViewport = mock(Viewport.class);
+        when(hudViewport.getWorldHeight()).thenReturn(10f);
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        editorMenu.drawShapes(hudViewport, shapeRenderer, new RecordingFont());
+
+        verify(shapeRenderer, never()).line(any(Vector2.class), any(Vector2.class));
+        verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
+    @Test
+    void deleteHighlightIsNotDrawnOnTheHudShapeSurface() {
+        Viewport worldViewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(worldViewport);
+        activateDeleteTool(editorMenu);
+
+        Solid solid = Solids.createSolid();
+        solid.addVertex(new Vector2(0f, 0f));
+        when(worldViewport.unproject(any(Vector2.class))).thenReturn(new Vector2(0f, 0f));
+        editorMenu.controls();
+
+        Viewport hudViewport = mock(Viewport.class);
+        when(hudViewport.getWorldHeight()).thenReturn(10f);
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        editorMenu.drawShapes(hudViewport, shapeRenderer, new RecordingFont());
+
+        verify(shapeRenderer, never()).line(any(Vector2.class), any(Vector2.class));
+        verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
 }
