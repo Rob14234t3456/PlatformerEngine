@@ -17,6 +17,10 @@ public class LevelLoader {
 
     private static LevelProperties levelProperties = new LevelProperties();
 
+    public static void resetProperties() {
+        levelProperties = new LevelProperties();
+    }
+
     public static LevelProperties getLevelProperties() {
         return levelProperties;
     }

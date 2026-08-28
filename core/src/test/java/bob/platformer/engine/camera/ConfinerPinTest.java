@@ -53,23 +53,23 @@ class ConfinerPinTest extends AcceptanceTest {
     }
 
     @Test
-    void theCameraDoesNotMoveWhileThePlayerWalksAcrossTheShippedStartingArea() {
+    void theCameraTracksThePlayerWalkingAcrossTheShippedStartingArea() {
         float startX = camera().position.x;
-        float startY = camera().position.y;
 
         for (int i = 1; i <= 10; i++) {
             player.setPosition(START_X + (i * .25f), START_Y);
             run(.5f);
         }
 
-        assertThat(camera().position.x).isCloseTo(startX, within(1e-4f));
-        assertThat(camera().position.y).isCloseTo(startY, within(1e-4f));
+        float walked = 10 * .25f;
+        assertThat(camera().position.x - startX)
+            .isGreaterThan(walked - Deadzone.HALF_WIDTH - .1f);
     }
 
     @Test
-    void snappingAtTheStartPositionLandsOnAClampCornerRatherThanOnThePlayer() {
-        assertThat(camera().position.x).isCloseTo(camera().viewportWidth * .5f, within(1e-3f));
-        assertThat(camera().position.x).isNotCloseTo(START_X, within(1f));
+    void snappingAtTheStartPositionLandsOnThePlayerRatherThanOnAClampCorner() {
+        assertThat(camera().position.x).isCloseTo(START_X, within(1e-3f));
+        assertThat(camera().position.x).isNotCloseTo(camera().viewportWidth * .5f, within(1f));
     }
 
     private Camera camera() {

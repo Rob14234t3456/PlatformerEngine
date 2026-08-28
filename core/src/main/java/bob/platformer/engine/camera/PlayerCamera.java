@@ -4,6 +4,8 @@ import bob.platformer.engine.ecs.ParticleRef;
 import bob.platformer.engine.ecs.World;
 import bob.platformer.engine.files.LevelLoader;
 import bob.platformer.engine.objects.particles.player.Player;
+import bob.platformer.engine.objects.solids.Solid;
+import bob.platformer.engine.objects.solids.Solids;
 import bob.platformer.engine.physics.ParticleTable;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -23,9 +25,6 @@ public class PlayerCamera {
     private static final float MAX_ZOOM = 2.5f;
     private static final float ZOOM_STEP = 1.25f;
     private static final float ZOOM_STIFFNESS = 8f;
-
-    private static final float CONFINER_WIDTH = 40f;
-    private static final float CONFINER_HEIGHT = 24f;
 
     public static final float VERTICAL_BIAS = .75f;
 
@@ -70,6 +69,8 @@ public class PlayerCamera {
     private CameraZone previousZone;
     private boolean deadzoneOverlayEnabled = false;
     private boolean freeLookActive = false;
+    private boolean confinedX = false;
+    private boolean confinedY = false;
 
     public PlayerCamera(Viewport viewport) {
         this.camera = (OrthographicCamera) viewport.getCamera();
@@ -119,6 +120,7 @@ public class PlayerCamera {
         lookAhead = Damping.towards(lookAhead, lookAheadTarget, LOOK_AHEAD_STIFFNESS, delta);
         focus.x += lookAhead;
         deadzone.solve(position, focus.x, focus.y, target);
+        populateConfiner();
         clampToBounds(target);
 
         float verticalStiffness = MathUtils.lerp(FOLLOW_STIFFNESS, LANDING_SETTLE_STIFFNESS, settleWeight);
@@ -137,6 +139,7 @@ public class PlayerCamera {
 
         computeFocus(focus);
         target.set(focus);
+        populateConfiner();
         clampToBounds(target);
 
         camera.position.set(target.x, target.y, 0f);
@@ -298,23 +301,70 @@ public class PlayerCamera {
     }
 
     private void populateConfiner() {
-        confiner.set(0f, 0f, CONFINER_WIDTH, CONFINER_HEIGHT);
+        Rectangle declared = LevelLoader.getLevelProperties().bounds;
+        if (declared != null) {
+            confiner.set(declared);
+            confinedX = true;
+            confinedY = true;
+            return;
+        }
+        populateGeometryConfiner();
+    }
+
+    private void populateGeometryConfiner() {
+        boolean any = false;
+        for (Solid solid : Solids.getInstance().getSolids()) {
+            Vector2 offset = solid.getPosition();
+            for (Vector2 vertex : solid.getBaseVertices()) {
+                float x = vertex.x + offset.x;
+                float y = vertex.y + offset.y;
+                if (any) {
+                    confiner.merge(x, y);
+                } else {
+                    confiner.set(x, y, 0f, 0f);
+                    any = true;
+                }
+            }
+        }
+        if (!any) {
+            confinedX = false;
+            confinedY = false;
+            return;
+        }
+
+        float halfWidth = camera.viewportWidth * camera.zoom * .5f;
+        float halfHeight = camera.viewportHeight * camera.zoom * .5f;
+        confinedX = confiner.width >= halfWidth * 2f;
+        confinedY = confiner.height >= halfHeight * 2f;
+        confiner.set(
+                confiner.x - halfWidth,
+                confiner.y - halfHeight,
+                confiner.width + halfWidth * 2f,
+                confiner.height + halfHeight * 2f);
     }
 
     private void clampToBounds(Vector2 target) {
+        if (!confinedX && !confinedY) {
+            return;
+        }
+
         float halfWidth = camera.viewportWidth * camera.zoom * .5f;
         float halfHeight = camera.viewportHeight * camera.zoom * .5f;
 
-        float minX = confiner.x + halfWidth;
-        float maxX = confiner.x + confiner.width - halfWidth;
-        target.x = minX > maxX
-                ? confiner.x + confiner.width * .5f
-                : MathUtils.clamp(target.x, minX, maxX);
+        if (confinedX) {
+            float minX = confiner.x + halfWidth;
+            float maxX = confiner.x + confiner.width - halfWidth;
+            target.x = minX > maxX
+                    ? confiner.x + confiner.width * .5f
+                    : MathUtils.clamp(target.x, minX, maxX);
+        }
 
-        float minY = confiner.y + halfHeight;
-        float maxY = confiner.y + confiner.height - halfHeight;
-        target.y = minY > maxY
-                ? confiner.y + confiner.height * .5f
-                : MathUtils.clamp(target.y, minY, maxY);
+        if (confinedY) {
+            float minY = confiner.y + halfHeight;
+            float maxY = confiner.y + confiner.height - halfHeight;
+            target.y = minY > maxY
+                    ? confiner.y + confiner.height * .5f
+                    : MathUtils.clamp(target.y, minY, maxY);
+        }
     }
 }

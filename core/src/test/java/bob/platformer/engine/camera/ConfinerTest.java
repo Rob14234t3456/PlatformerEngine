@@ -1,7 +1,9 @@
 package bob.platformer.engine.camera;
 
+import bob.platformer.engine.files.LevelLoader;
 import bob.platformer.engine.objects.particles.player.Player;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +28,8 @@ class ConfinerTest extends AcceptanceTest {
 
     @BeforeEach
     void createCamera() {
+        LevelLoader.getLevelProperties().bounds =
+            new Rectangle(0f, 0f, CONFINER_WIDTH, CONFINER_HEIGHT);
         viewport = new ExtendViewport(WORLD_WIDTH, WORLD_HEIGHT);
         viewport.update(1200, 800, true);
         playerCamera = new PlayerCamera(viewport);
