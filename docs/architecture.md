@@ -118,6 +118,21 @@ until the caller's next `entitiesWithInto` call reuses it. Iteration order follo
 which is **unspecified** — a caller that needs a defined order (e.g. level file order) must sort the
 buffer itself or keep its own ordered list.
 
+### Camera targets
+
+`bob.platformer.engine.camera.CameraTarget` is a plain-data component describing a point the camera
+should keep in frame. It carries `weight` (relative pull when several targets are averaged — the
+player is `1f`, something the camera should merely acknowledge, such as a boss, would be `0.5f`),
+`offsetX` / `offsetY` (a shift of the followed point away from the entity's origin), and `active` (a
+target switched off without removing the component, so a per-frame query's results do not jitter).
+
+The player's entity carries one, registered in the `Player` constructor and cleared with the rest of
+the `World` on level unload, so a respawn or level change never leaves a stale target behind. A future
+entity type — a rideable vehicle, a cutscene marker, a second player — becomes camera-relevant purely
+by setting a `CameraTarget` on its own entity; no camera code changes to accommodate it. The camera
+still reads the followed *position* from `Player` directly today — consuming these components is a
+later step.
+
 ## Main game loop
 
 `Main` implements libGDX's `ApplicationAdapter` lifecycle. `create()` runs once at startup; `render()` runs
