@@ -854,4 +854,37 @@ class EditorMenuTest extends AcceptanceTest {
         verify(shapeRenderer, never()).line(anyFloat(), anyFloat(), anyFloat(), anyFloat());
     }
 
+    @Test
+    void polygonPreviewIsDrawnOnTheWorldShapeSurface() {
+        Viewport worldViewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(worldViewport);
+        editorMenu.getPointedOption().runAction();
+        clickAt(worldViewport, editorMenu, new Vector2(0f, 0f));
+        clickAt(worldViewport, editorMenu, new Vector2(2f, 0f));
+
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        editorMenu.drawWorldShapes(worldViewport, shapeRenderer, new RecordingFont());
+
+        verify(shapeRenderer).line(new Vector2(0f, 0f), new Vector2(2f, 0f));
+    }
+
+    @Test
+    void menuChromeStaysOnTheHudShapeSurface() {
+        Viewport worldViewport = mock(Viewport.class);
+        EditorMenu editorMenu = new EditorMenu(worldViewport);
+        Menus.selectMenu(editorMenu);
+
+        Viewport hudViewport = mock(Viewport.class);
+        when(hudViewport.getWorldHeight()).thenReturn(10f);
+
+        ShapeRenderer hudShapeRenderer = mock(ShapeRenderer.class);
+        editorMenu.drawShapes(hudViewport, hudShapeRenderer, new RecordingFont());
+
+        ShapeRenderer worldShapeRenderer = mock(ShapeRenderer.class);
+        editorMenu.drawWorldShapes(worldViewport, worldShapeRenderer, new RecordingFont());
+
+        verify(hudShapeRenderer).rect(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+        verify(worldShapeRenderer, never()).rect(anyFloat(), anyFloat(), anyFloat(), anyFloat());
+    }
+
 }

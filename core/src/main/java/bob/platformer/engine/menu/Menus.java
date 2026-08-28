@@ -48,6 +48,14 @@ public class Menus {
         menus.forEach(menu -> menu.drawText(batch, viewport, font));
     }
 
+    public static void drawWorldShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
+        menus.forEach(menu -> menu.drawWorldShapes(viewport, shapeRenderer, font));
+    }
+
+    public static void drawWorldText(Batch batch, Viewport viewport, BitmapFont font) {
+        menus.forEach(menu -> menu.drawWorldText(batch, viewport, font));
+    }
+
     public static <T extends AbstractMenu> void addMenu(T menu) {
         menus.add(menu);
     }

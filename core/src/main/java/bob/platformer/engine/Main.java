@@ -120,6 +120,15 @@ public class Main extends ApplicationAdapter {
     private void draw() {
         ScreenUtils.clear(Color.GRAY);
         viewport.apply();
+        drawWorld(viewport, fillShapeRenderer, lineShapeRenderer, batch, font, playerCamera, player);
+
+        hudViewport.apply();
+        drawHud(hudViewport, lineShapeRenderer, batch, font);
+    }
+
+    static void drawWorld(Viewport viewport, ShapeRenderer fillShapeRenderer,
+                          ShapeRenderer lineShapeRenderer, Batch batch, BitmapFont font,
+                          PlayerCamera playerCamera, Player player) {
         batch.setProjectionMatrix(viewport.getCamera().combined);
         fillShapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
         lineShapeRenderer.setProjectionMatrix(viewport.getCamera().combined);
@@ -131,15 +140,14 @@ public class Main extends ApplicationAdapter {
         lineShapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         Solids.drawWireframe(lineShapeRenderer);
         playerCamera.drawDebug(lineShapeRenderer);
+        Menus.drawWorldShapes(viewport, lineShapeRenderer, font);
         lineShapeRenderer.end();
 
         batch.begin();
         batch.setColor(Color.WHITE);
         player.draw(batch);
+        Menus.drawWorldText(batch, viewport, font);
         batch.end();
-
-        hudViewport.apply();
-        drawHud(hudViewport, lineShapeRenderer, batch, font);
     }
 
     static void drawHud(Viewport hudViewport, ShapeRenderer shapeRenderer, Batch batch, BitmapFont font) {

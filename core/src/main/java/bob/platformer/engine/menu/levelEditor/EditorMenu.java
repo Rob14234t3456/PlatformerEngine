@@ -324,9 +324,7 @@ public class EditorMenu extends AbstractMenu {
     }
 
     @Override
-    public void drawShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
-
-        super.drawShapes(viewport, shapeRenderer, font);
+    public void drawWorldShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
 
         // drawn per active tool, independent of Menus.isSelected(this) - controls() (and the clicks
         // it handles) runs every frame regardless of whether this menu is open, so gating rendering
@@ -350,9 +348,9 @@ public class EditorMenu extends AbstractMenu {
         bufferedEdges(pendingVertices)
                 .forEach(segment -> shapeRenderer.line(segment.vector1, segment.vector2));
 
-        // set explicitly rather than relying on the default: super.draw()'s background leaves the
-        // colour at a translucent white while this menu is open, and the delete branch would leave
-        // it red if the branches were ever reordered
+        // set explicitly rather than relying on the default: this shares the world line pass with
+        // everything else drawn in it, and the delete branch would leave it red if the branches were
+        // ever reordered
         shapeRenderer.setColor(Color.WHITE);
         previewSegments(pendingVertices, polygonCursor)
                 .forEach(segment -> shapeRenderer.line(segment.vector1, segment.vector2));
