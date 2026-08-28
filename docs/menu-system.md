@@ -132,6 +132,13 @@ binds its own shader and never restores the other's, so anything the `Batch` has
 shape shader still bound and comes out as untextured white boxes. `Main.draw` brackets one shape pass and
 one batch pass, and every menu contributes to each in turn.
 
+Menus draw in HUD space, not world space. `Main` keeps a second `ExtendViewport(12, 8)` — `hudViewport` —
+that is never moved or zoomed, and `Main.drawHud` applies it and passes it to `Menus.drawShapes` /
+`Menus.drawText` after the three world passes have finished. The render loop is therefore five passes:
+world filled shapes, world line shapes, world sprite batch, then the HUD line pass and HUD batch pass.
+Because the HUD viewport stays fixed, the layout origin and the `.0066f` font scale keep matching the
+12×8 window no matter what the world camera does.
+
 ## The three menus
 
 | Menu | Toggle key | Options |
@@ -270,7 +277,7 @@ public `doNothing()` method exists on `AbstractMenu` purely to be passed around 
 ## Layout
 
 Menus are positioned with a handful of instance/constant fields on `AbstractMenu`: a fixed `x`/`y` origin
-(`0.5, 0.5` world units from the top-left of the current viewport) and `ROW_SPACING`/`ROW_HEIGHT` (both
+(`0.5, 0.5` world units from the top-left of the HUD viewport) and `ROW_SPACING`/`ROW_HEIGHT` (both
 `0.2`).
 
 The background box sizes itself to its contents. `getDisplayHeight()` counts the options plus the status

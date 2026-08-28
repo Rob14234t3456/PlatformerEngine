@@ -28,6 +28,7 @@ public class Main extends ApplicationAdapter {
     private ShapeRenderer fillShapeRenderer;
     private BitmapFont font;
     private Viewport viewport;
+    private Viewport hudViewport;
 
     private Player player;
 
@@ -43,6 +44,7 @@ public class Main extends ApplicationAdapter {
         font.getData().setScale(.0066f);
 
         viewport = new ExtendViewport(12, 8);
+        hudViewport = new ExtendViewport(12, 8);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -68,6 +70,7 @@ public class Main extends ApplicationAdapter {
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, true);
+        hudViewport.update(width, height, true);
     }
 
     @Override
@@ -111,13 +114,26 @@ public class Main extends ApplicationAdapter {
 
         lineShapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         Solids.drawWireframe(lineShapeRenderer);
-        Menus.drawShapes(viewport, lineShapeRenderer, font);
         lineShapeRenderer.end();
 
         batch.begin();
         batch.setColor(Color.WHITE);
         player.draw(batch);
-        Menus.drawText(batch, viewport, font);
+        batch.end();
+
+        hudViewport.apply();
+        drawHud(hudViewport, lineShapeRenderer, batch, font);
+    }
+
+    static void drawHud(Viewport hudViewport, ShapeRenderer shapeRenderer, Batch batch, BitmapFont font) {
+        shapeRenderer.setProjectionMatrix(hudViewport.getCamera().combined);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        Menus.drawShapes(hudViewport, shapeRenderer, font);
+        shapeRenderer.end();
+
+        batch.setProjectionMatrix(hudViewport.getCamera().combined);
+        batch.begin();
+        Menus.drawText(batch, hudViewport, font);
         batch.end();
     }
 

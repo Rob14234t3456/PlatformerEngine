@@ -154,20 +154,26 @@ sequenceDiagram
         Main->>Main: draw()
         Main->>Solids: Solids.drawFill(fillShapeRenderer)
         Main->>Solids: Solids.drawWireframe(lineShapeRenderer)
-        Main->>Menus: Menus.drawShapes(viewport, lineShapeRenderer, font)
         Main->>Player: player.draw(batch)
-        Main->>Menus: Menus.drawText(batch, viewport, font)
+        Note over Main: hudViewport.apply()
+        Main->>Menus: Menus.drawShapes(hudViewport, lineShapeRenderer, font)
+        Main->>Menus: Menus.drawText(batch, hudViewport, font)
     end
 
     GDX->>Main: dispose()
     Main->>Main: batch.dispose(), lineShapeRenderer.dispose(), fillShapeRenderer.dispose()
 ```
 
-`draw()` is three strictly non-overlapping passes — filled shapes, line shapes, then the sprite/text
-batch — because a `ShapeRenderer` and a `SpriteBatch` cannot be interleaved: each one's `begin()` binds
-its own shader and never restores the other's, so anything the batch has queued flushes under the shape
-shader and comes out as untextured white boxes. That is why menus render in two halves
-(`Menus.drawShapes` / `Menus.drawText`) rather than one call.
+`draw()` is five strictly non-overlapping passes — world filled shapes, world line shapes, the world
+sprite batch, then a HUD line pass and a HUD batch pass — because a `ShapeRenderer` and a `SpriteBatch`
+cannot be interleaved: each one's `begin()` binds its own shader and never restores the other's, so
+anything the batch has queued flushes under the shape shader and comes out as untextured white boxes.
+That is why menus render in two halves (`Menus.drawShapes` / `Menus.drawText`) rather than one call.
+
+The last two passes run in `Main.drawHud` against `hudViewport`, a second `ExtendViewport(12, 8)` that is
+never moved or zoomed. Menus are HUD-space: the world viewport can pan and zoom without dragging the
+menus off-screen or breaking the font scale, which is tuned to the fixed 12×8 window. `resize(w, h)`
+updates both viewports.
 
 Note that `input()` runs before `logic()`, so a key press this frame can affect this frame's physics step
 (e.g. jump input is consumed by `Player.controls()` into the player's particle row before
