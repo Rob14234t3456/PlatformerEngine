@@ -12,6 +12,7 @@ import bob.platformer.engine.objects.solids.Solids;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.InputMultiplexer;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.Batch;
@@ -51,6 +52,10 @@ public class Main extends ApplicationAdapter {
         hudViewport = new ExtendViewport(12, 8);
         playerCamera = new PlayerCamera(viewport);
         cameraInput = new CameraInput(playerCamera);
+
+        InputMultiplexer multiplexer = new InputMultiplexer();
+        multiplexer.addProcessor(cameraInput.getProcessor());
+        Gdx.input.setInputProcessor(multiplexer);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);

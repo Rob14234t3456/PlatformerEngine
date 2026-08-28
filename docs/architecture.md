@@ -210,6 +210,14 @@ Note that `input()` runs before `logic()`, so a key press this frame can affect 
 (e.g. jump input is consumed by `Player.controls()` into the player's particle row before
 `PhysicsWorld.step()` integrates it).
 
+Input is both **polled** and **event-driven**. Most of it is polled: `Player.controls()`,
+`Menus.controls()` and `CameraInput.input()` all read `Gdx.input` once per frame from `input()`. The
+scroll wheel has no polled API, so `create()` installs an `InputMultiplexer` via
+`Gdx.input.setInputProcessor` holding `CameraInputProcessor`, which accumulates wheel deltas as they
+arrive and has them drained inside `CameraInput.input()` — events still take effect at a single
+well-defined point in the frame. New event-driven input goes on that multiplexer rather than calling
+`setInputProcessor` again, which would displace the camera processor.
+
 `logic()` reads `Gdx.graphics.getDeltaTime()` once into a local and passes that same value to both
 `PhysicsWorld.step(delta)` and `playerCamera.update(delta)`, so physics and camera cannot drift apart.
 The camera update runs *after* the step: it follows the position the player is about to be drawn at

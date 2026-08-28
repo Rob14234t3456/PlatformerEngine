@@ -113,4 +113,78 @@ class CameraInputTest extends AcceptanceTest {
         assertThat(playerCamera.getZoomTarget()).isEqualTo(2f);
         assertThat(start).isEqualTo(1f);
     }
+
+    @Test
+    void oneScrollTickUpProducesExactlyOneStepInTheSameDirectionAsTheZoomInKey() {
+        float start = playerCamera.getZoomTarget();
+
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.input();
+
+        assertThat(playerCamera.getZoomTarget()).isLessThan(start);
+        assertThat(playerCamera.getZoomTarget()).isEqualTo(start / 1.25f);
+    }
+
+    @Test
+    void scrollTicksWithinOneFrameAccumulate() {
+        float start = playerCamera.getZoomTarget();
+
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.input();
+
+        assertThat(playerCamera.getZoomTarget()).isEqualTo(start / 1.25f / 1.25f / 1.25f);
+    }
+
+    @Test
+    void scrollingDownStepsTheOtherWay() {
+        float start = playerCamera.getZoomTarget();
+
+        cameraInput.getProcessor().scrolled(0, 1);
+        cameraInput.input();
+
+        assertThat(playerCamera.getZoomTarget()).isGreaterThan(start);
+        assertThat(playerCamera.getZoomTarget()).isEqualTo(start * 1.25f);
+    }
+
+    @Test
+    void aScrollTickIsNotReappliedOnLaterFrames() {
+        float start = playerCamera.getZoomTarget();
+
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.input();
+        float afterFirstFrame = playerCamera.getZoomTarget();
+
+        for (int i = 0; i < 10; i++) {
+            cameraInput.input();
+        }
+
+        assertThat(afterFirstFrame).isEqualTo(start / 1.25f);
+        assertThat(playerCamera.getZoomTarget()).isEqualTo(afterFirstFrame);
+    }
+
+    @Test
+    void aFrameWithNoScrollEventsProducesNoSteps() {
+        float start = playerCamera.getZoomTarget();
+
+        cameraInput.input();
+
+        assertThat(playerCamera.getZoomTarget()).isEqualTo(start);
+    }
+
+    @Test
+    void withAMenuSelectedScrollingDoesNothing() {
+        float start = playerCamera.getZoomTarget();
+        AbstractMenu menu = new AbstractMenu(Input.Keys.F5) {
+        };
+        Menus.selectMenu(menu);
+
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.getProcessor().scrolled(0, -1);
+        cameraInput.input();
+        cameraInput.input();
+
+        assertThat(playerCamera.getZoomTarget()).isEqualTo(start);
+    }
 }
