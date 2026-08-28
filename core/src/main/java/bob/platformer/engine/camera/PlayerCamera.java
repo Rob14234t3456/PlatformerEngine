@@ -36,6 +36,9 @@ public class PlayerCamera {
 
     private static final float AIRBORNE_DEADZONE_SCALE = 4f;
 
+    private static final float FALL_PAN_SPEED_THRESHOLD = 10f;
+    private static final float FALL_PAN_EXTRA_BIAS = 1.5f;
+
     private static final float MAX_OFFSET = 4f;
     static final float SENSITIVITY = 1f;
     private static final float LOOK_STIFFNESS = 10f;
@@ -55,6 +58,7 @@ public class PlayerCamera {
 
     private float lookAhead;
     private float lookAheadTarget;
+    private float fallPan;
     private float zoomTarget = DEFAULT_ZOOM;
     private boolean deadzoneOverlayEnabled = false;
     private boolean freeLookActive = false;
@@ -82,6 +86,13 @@ public class PlayerCamera {
         deadzone.halfHeight = Deadzone.HALF_HEIGHT * camera.zoom * verticalScale;
 
         position.set(camera.position.x, camera.position.y);
+
+        float fallSpeed = -smoothedVelocity.y;
+        float fallRatio = MathUtils.clamp(
+                (fallSpeed - FALL_PAN_SPEED_THRESHOLD) / FALL_PAN_SPEED_THRESHOLD,
+                0f,
+                1f);
+        fallPan = Damping.towards(fallPan, fallRatio * FALL_PAN_EXTRA_BIAS, LOOK_AHEAD_STIFFNESS, delta);
 
         computeFocus(focus);
         Damping.towards(lookOffset, lookOffsetTarget, LOOK_STIFFNESS, delta);
@@ -215,7 +226,7 @@ public class PlayerCamera {
         }
 
         if (sumWeight > 0f) {
-            out.set(sumX / sumWeight, sumY / sumWeight + verticalBias());
+            out.set(sumX / sumWeight, sumY / sumWeight + verticalBias() - fallPan);
         }
     }
 
