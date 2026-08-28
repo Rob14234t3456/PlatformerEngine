@@ -5,7 +5,8 @@ import bob.platformer.engine.ecs.World;
 import bob.platformer.engine.objects.particles.player.Player;
 import bob.platformer.engine.physics.ParticleTable;
 import bob.platformer.engine.physics.PhysicsWorld;
-import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.viewport.Viewport;
@@ -14,9 +15,15 @@ public class PlayerCamera {
 
     private static final float FOLLOW_STIFFNESS = 6f;
 
+    private static final float DEFAULT_ZOOM = 1f;
+    private static final float MIN_ZOOM = .5f;
+    private static final float MAX_ZOOM = 2.5f;
+    private static final float ZOOM_STEP = 1.25f;
+    private static final float ZOOM_STIFFNESS = 8f;
+
     public static final float VERTICAL_BIAS = .75f;
 
-    private final Viewport viewport;
+    private final OrthographicCamera camera;
     private final Deadzone deadzone = new Deadzone();
     private final Vector2 position = new Vector2();
     private final Vector2 focus = new Vector2();
@@ -24,8 +31,11 @@ public class PlayerCamera {
     private final Vector2 targetPosition = new Vector2();
     private final IntArray targetEntities = new IntArray();
 
+    private float zoomTarget = DEFAULT_ZOOM;
+
     public PlayerCamera(Viewport viewport) {
-        this.viewport = viewport;
+        this.camera = (OrthographicCamera) viewport.getCamera();
+        this.camera.zoom = DEFAULT_ZOOM;
     }
 
     public void update(float delta) {
@@ -33,7 +43,8 @@ public class PlayerCamera {
             return;
         }
 
-        Camera camera = viewport.getCamera();
+        camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
+
         position.set(camera.position.x, camera.position.y);
 
         computeFocus(focus);
@@ -54,9 +65,32 @@ public class PlayerCamera {
         target.set(focus);
         clampToBounds(target);
 
-        Camera camera = viewport.getCamera();
+        camera.zoom = zoomTarget;
         camera.position.set(target.x, target.y, 0f);
         camera.update();
+    }
+
+    public void stepZoom(int steps) {
+        float value = zoomTarget;
+        for (int i = 0; i < steps; i++) {
+            value *= ZOOM_STEP;
+        }
+        for (int i = 0; i > steps; i--) {
+            value /= ZOOM_STEP;
+        }
+        setZoomTarget(value);
+    }
+
+    public void setZoomTarget(float value) {
+        zoomTarget = MathUtils.clamp(value, MIN_ZOOM, MAX_ZOOM);
+    }
+
+    public float getZoom() {
+        return camera.zoom;
+    }
+
+    public float getZoomTarget() {
+        return zoomTarget;
     }
 
     private void computeFocus(Vector2 out) {
