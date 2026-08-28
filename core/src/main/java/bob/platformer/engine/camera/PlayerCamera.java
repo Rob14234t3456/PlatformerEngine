@@ -30,6 +30,10 @@ public class PlayerCamera {
 
     private static final float VELOCITY_SMOOTHING = 4f;
 
+    private static final float LOOK_AHEAD_DISTANCE = 2f;
+    private static final float LOOK_AHEAD_SPEED_REFERENCE = 8f;
+    private static final float LOOK_AHEAD_STIFFNESS = 3f;
+
     private static final float MAX_OFFSET = 4f;
     private static final float SENSITIVITY = 1f;
     private static final float LOOK_STIFFNESS = 10f;
@@ -47,6 +51,8 @@ public class PlayerCamera {
     private final Vector2 lookOffset = new Vector2();
     private final Vector2 lookOffsetTarget = new Vector2();
 
+    private float lookAhead;
+    private float lookAheadTarget;
     private float zoomTarget = DEFAULT_ZOOM;
     private boolean deadzoneOverlayEnabled = false;
 
@@ -76,6 +82,10 @@ public class PlayerCamera {
         computeFocus(focus);
         Damping.towards(lookOffset, lookOffsetTarget, LOOK_STIFFNESS, delta);
         focus.add(lookOffset);
+        float speedRatio = MathUtils.clamp(smoothedVelocity.x / LOOK_AHEAD_SPEED_REFERENCE, -1f, 1f);
+        lookAheadTarget = speedRatio * LOOK_AHEAD_DISTANCE;
+        lookAhead = Damping.towards(lookAhead, lookAheadTarget, LOOK_AHEAD_STIFFNESS, delta);
+        focus.x += lookAhead;
         deadzone.solve(position, focus.x, focus.y, target);
         clampToBounds(target);
 
