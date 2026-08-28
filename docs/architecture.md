@@ -146,9 +146,11 @@ sequenceDiagram
     participant Player
     participant Solids
     participant PhysicsWorld
+    participant PlayerCamera
 
     GDX->>Main: create()
     Main->>Main: build batch/shapeRenderer/font/viewport
+    Main->>PlayerCamera: new PlayerCamera(viewport)
     Main->>Player: Player.getInstance()
     Note over Player: lazily constructs the singleton,<br/>which creates its entity + particle-table row in PhysicsWorld
     Main->>Menus: new DebuggerMenu(viewport)
@@ -166,6 +168,8 @@ sequenceDiagram
         Main->>PhysicsWorld: syncSolids(Solids.getSolids())
         Main->>PhysicsWorld: step(delta)
         Note over PhysicsWorld: steps every registered particle row<br/>(today: just the player's)
+        Main->>PlayerCamera: playerCamera.update(delta)
+        Note over PlayerCamera: focus (+ vertical bias) → deadzone → clamp → damp → write
         Main->>Main: draw()
         Main->>Solids: Solids.drawFill(fillShapeRenderer)
         Main->>Solids: Solids.drawWireframe(lineShapeRenderer)
@@ -193,6 +197,12 @@ updates both viewports.
 Note that `input()` runs before `logic()`, so a key press this frame can affect this frame's physics step
 (e.g. jump input is consumed by `Player.controls()` into the player's particle row before
 `PhysicsWorld.step()` integrates it).
+
+`logic()` reads `Gdx.graphics.getDeltaTime()` once into a local and passes that same value to both
+`PhysicsWorld.step(delta)` and `playerCamera.update(delta)`, so physics and camera cannot drift apart.
+The camera update runs *after* the step: it follows the position the player is about to be drawn at
+this frame rather than the previous frame's, which removes a one-frame lag between sprite and camera.
+`PlayerCamera` owns the world `viewport` and moves its camera; `hudViewport` is untouched.
 
 ## Package layout
 

@@ -1,5 +1,6 @@
 package bob.platformer.engine;
 
+import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.menu.Menus;
 import bob.platformer.engine.menu.debug.DebuggerMenu;
 import bob.platformer.engine.menu.levelEditor.EditorMenu;
@@ -29,6 +30,7 @@ public class Main extends ApplicationAdapter {
     private BitmapFont font;
     private Viewport viewport;
     private Viewport hudViewport;
+    private PlayerCamera playerCamera;
 
     private Player player;
 
@@ -45,6 +47,7 @@ public class Main extends ApplicationAdapter {
 
         viewport = new ExtendViewport(12, 8);
         hudViewport = new ExtendViewport(12, 8);
+        playerCamera = new PlayerCamera(viewport);
 
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -95,10 +98,14 @@ public class Main extends ApplicationAdapter {
     }
 
     private void logic() {
+        float delta = Gdx.graphics.getDeltaTime();
+
         Solids.logic();
         PhysicsWorld physicsWorld = PhysicsWorld.getInstance();
         physicsWorld.syncSolids(Solids.getInstance().getSolids());
-        physicsWorld.step(Gdx.graphics.getDeltaTime());
+        physicsWorld.step(delta);
+
+        playerCamera.update(delta);
     }
 
     private void draw() {
