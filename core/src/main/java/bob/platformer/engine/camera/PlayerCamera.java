@@ -37,6 +37,9 @@ public class PlayerCamera {
 
     private static final float AIRBORNE_DEADZONE_SCALE = 4f;
 
+    private static final float LANDING_SETTLE_STIFFNESS = 12f;
+    private static final float SETTLE_DECAY = 4f;
+
     private static final float FALL_PAN_SPEED_THRESHOLD = 10f;
     private static final float FALL_PAN_EXTRA_BIAS = 1.5f;
 
@@ -57,6 +60,8 @@ public class PlayerCamera {
     private final Vector2 lookOffset = new Vector2();
     private final Vector2 lookOffsetTarget = new Vector2();
 
+    private float settleWeight;
+    private boolean wasGrounded = true;
     private float lookAhead;
     private float lookAheadTarget;
     private float fallPan;
@@ -85,7 +90,14 @@ public class PlayerCamera {
         arbitrateZoom();
         camera.zoom = Damping.towards(camera.zoom, zoomTarget, ZOOM_STIFFNESS, delta);
 
-        float verticalScale = Player.getInstance().isGrounded() ? 1f : AIRBORNE_DEADZONE_SCALE;
+        boolean grounded = Player.getInstance().isGrounded();
+        if (grounded && !wasGrounded) {
+            settleWeight = 1f;
+        }
+        wasGrounded = grounded;
+        settleWeight = Damping.towards(settleWeight, 0f, SETTLE_DECAY, delta);
+
+        float verticalScale = grounded ? 1f : AIRBORNE_DEADZONE_SCALE;
         deadzone.halfWidth = Deadzone.HALF_WIDTH * camera.zoom;
         deadzone.halfHeight = Deadzone.HALF_HEIGHT * camera.zoom * verticalScale;
 
@@ -108,8 +120,10 @@ public class PlayerCamera {
         deadzone.solve(position, focus.x, focus.y, target);
         clampToBounds(target);
 
-        Vector2 next = Damping.towards(position, target, FOLLOW_STIFFNESS, delta);
-        camera.position.set(next.x, next.y, 0f);
+        float verticalStiffness = MathUtils.lerp(FOLLOW_STIFFNESS, LANDING_SETTLE_STIFFNESS, settleWeight);
+        float nextX = Damping.towards(position.x, target.x, FOLLOW_STIFFNESS, delta);
+        float nextY = Damping.towards(position.y, target.y, verticalStiffness, delta);
+        camera.position.set(nextX, nextY, 0f);
         camera.update();
     }
 
