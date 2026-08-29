@@ -270,4 +270,22 @@ class AbstractMenuTest extends AcceptanceTest {
         assertThat(backgroundWidth(menu, new RecordingFont())).isEqualTo(4f);
     }
 
+    @Test
+    void theWorldSurfaceHooksDrawNothingByDefault() {
+        TestMenu menu = new TestMenu(Input.Keys.F5);
+        menu.addOption(new MenuOption(() -> "a", menu::doNothing));
+        Menus.selectMenu(menu);
+
+        Viewport viewport = mock(Viewport.class);
+        ShapeRenderer shapeRenderer = mock(ShapeRenderer.class);
+        Batch batch = mock(Batch.class);
+        RecordingFont font = new RecordingFont();
+
+        menu.drawWorldShapes(viewport, shapeRenderer, font);
+        menu.drawWorldText(batch, viewport, font);
+
+        verifyNoInteractions(shapeRenderer, batch, viewport);
+        assertThat(font.drawnRows).isEmpty();
+    }
+
 }

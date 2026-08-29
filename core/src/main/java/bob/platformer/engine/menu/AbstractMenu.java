@@ -91,6 +91,10 @@ public abstract class AbstractMenu {
         }
     }
 
+    public void drawWorldShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {}
+
+    public void drawWorldText(Batch batch, Viewport viewport, BitmapFont font) {}
+
     private void drawBackground(ShapeRenderer shapeRenderer, Viewport viewport, BitmapFont font) {
 
         float viewHeight = viewport.getWorldHeight();

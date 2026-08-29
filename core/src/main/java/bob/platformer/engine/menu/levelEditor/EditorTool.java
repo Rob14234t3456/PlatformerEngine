@@ -8,7 +8,8 @@ public enum EditorTool {
 
     NONE        ("None"),
     POLYGON     ("Polygon"),
-    DELETE      ("Delete");
+    DELETE      ("Delete"),
+    ZONE        ("Zone");
 
     private final String displayName;
 

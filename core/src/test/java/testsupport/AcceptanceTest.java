@@ -1,5 +1,6 @@
 package testsupport;
 
+import bob.platformer.engine.files.LevelLoader;
 import bob.platformer.engine.menu.Menus;
 import bob.platformer.engine.objects.particles.player.Player;
 import bob.platformer.engine.objects.solids.Solids;
@@ -62,6 +63,7 @@ public abstract class AcceptanceTest {
     void resetSharedState() {
         Solids.clearSolids();
         Solids.setWireframeEnabled(false);
+        LevelLoader.resetProperties();
         PhysicsWorld.getInstance().clear();
         Menus.clearMenus();
         Player.setInstanceForTesting(null);

@@ -2,8 +2,9 @@
 
 ## Directory layout
 
-Levels are internal assets living under `assets/levels/<level-name>/solids.csv`. Each subdirectory of
-`assets/levels/` is one level:
+Levels are internal assets living under `assets/levels/<level-name>/`. Each subdirectory of
+`assets/levels/` is one level. A level directory holds a required `solids.csv` and an optional
+`properties.json`:
 
 ```
 assets/levels/
@@ -11,6 +12,9 @@ assets/levels/
 ├── simple_ladder/solids.csv
 └── wall-bouncin/solids.csv
 ```
+
+None of the shipped levels carries a `properties.json` today; see
+[`properties.json` format](#propertiesjson-format) below.
 
 `FilesIOMenu` lists these directories at startup (`LevelDirectory.levelsDirectory().list()`) and adds
 one "loadLevel: `<name>`" menu option per entry.
@@ -46,6 +50,105 @@ Coordinates are stored as **world-space, post-transform** vertices (`Solid.getSh
 `Solid.getBaseShape()`) — i.e. for a moving solid, whatever position it happens to be at when "Save Level"
 is pressed is what gets written to disk.
 
+## `properties.json` format
+
+`assets/levels/<level-name>/properties.json` holds that level's scalar configuration — the per-level
+knobs that are not geometry. It is **optional**: a level directory with no `properties.json` loads
+with every value at its default, and nothing is logged. Every level shipped today is in exactly that
+state, and saving such a level does not create the file — see [Save flow](#save-flow).
+
+`LevelLoader.loadLevel(FileHandle)` reads it before the solids and hands the result to
+`LevelLoader.getLevelProperties()`. `LevelProperties` is a plain-data object whose public fields are
+the schema; its field initialisers *are* the defaults, so a key absent from the file simply leaves the
+initialiser in place.
+
+```json
+{
+  "verticalBias": 0.75,
+  "zones": []
+}
+```
+
+### `verticalBias` — camera vertical bias
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `verticalBias` | float | `PlayerCamera.VERTICAL_BIAS` (`0.75`, world units) | Offset between the camera focus and the player along the Y axis |
+
+A **positive** `verticalBias` moves the camera **up** relative to the player, so the player sits
+**below** screen centre and more of the level above is visible — the right default for a level built
+around ascending jumps. A **negative** value does the reverse, keeping the camera below the player so
+more of the level beneath is visible — this is the descending-into-a-pit case, and it is a supported
+value, not an edge case. A level with no `properties.json`, or one that omits the key, uses
+`PlayerCamera.VERTICAL_BIAS`.
+
+The value is in world units, deliberately not a fraction of the viewport: `ExtendViewport` changes
+the world height with the window's aspect ratio, so a fraction would place the camera differently on
+different monitors.
+
+Changing levels at runtime picks up the new bias without a restart. The bias feeds the camera focus
+point, which passes through the deadzone and position damping, so a mid-play level change produces a
+smooth drift rather than a jump; a level *load* additionally calls `PlayerCamera.snapToTarget()`,
+which places the camera correctly straight away.
+
+### `zones` — camera zones
+
+`zones` is an ordered array of authored rectangles. Each becomes an entity in `PhysicsWorld`'s ECS
+`World` carrying a `CameraZone` component (`bob.platformer.engine.camera`), created by
+`CameraZones.loadZones` during `LevelLoader.loadLevel` and destroyed again on the next load — so a
+reload replaces a level's zones rather than accumulating them. The key is optional; a level without it
+loads with no zone entities and behaves exactly as one that predates the feature.
+
+```json
+{
+  "zones": [
+    { "x": 0, "y": 0, "width": 32, "height": 18, "verticalBias": 1.5 },
+    { "x": 24, "y": 0, "width": 40, "height": 24, "zoom": 1.8, "zoomControl": "OVERRIDE" }
+  ]
+}
+```
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `x`, `y` | float | `0` | World-space position of the rectangle's lower-left corner |
+| `width`, `height` | float | `0` | World-space extent from that corner |
+| `verticalBias` | float | *absent* | Overrides `PlayerCamera.VERTICAL_BIAS` while the player is inside |
+| `zoom` | float | *absent* | Zoom level applied while the player is inside |
+| `zoomControl` | `"UPHOLD"` \| `"OVERRIDE"` | `"UPHOLD"` | Whether the player may zoom away from the zone's `zoom` |
+
+`verticalBias` and `zoom` are **overrides, not a full replacement**: a zone that names only
+`verticalBias` must not silently force the zoom to a default-initialised `0`. Presence in the file is
+therefore recorded separately, as the `hasVerticalBias` / `hasZoom` flags on `CameraZone`, and the
+camera reads those flags rather than the values alone. An unknown key inside a zone object is warned
+about and skipped, exactly as at the top level; an unrecognised `zoomControl`, a `zones` value that is
+not an array, and a zone entry that is not an object are all hard failures.
+
+Containment is **inclusive on all four edges**, matching `Deadzone.contains`, and zones may overlap.
+When a point falls in more than one, **the first zone in level-file order wins** — file order is
+preserved by creating the zone entities in that order, and `CameraZones.zoneAt` sorts the query result
+by entity id (which `World` hands out monotonically) because `World.entitiesWithInto` does not itself
+promise an iteration order. Nothing blends between overlapping zones.
+
+Zones are hand-written today; authoring them in the editor is
+[C5-06](backlog/camera/part-5/06-zone-editor-tool.md). What the camera does with the values is
+described in [C5-05](backlog/camera/part-5/05-zone-overrides.md) and implemented in `PlayerCamera`:
+a zone's `verticalBias` overrides the level property, and its `zoom` is either imposed for as long as
+the player is inside (`OVERRIDE`) or applied once on entry and then freely adjustable (`UPHOLD`).
+
+**Format choice: libGDX `Json`**, not a second CSV. Camera zones
+([C5-04](backlog/camera/part-5/04-camera-zone-entities.md)) are nested, repeated, heterogeneous
+records with optional fields, which CSV encodes badly; `Json` is already on the classpath via libGDX,
+reads straight into an annotation-free Java object, and leaves field initialisers alone for keys the
+file omits.
+
+Parsing is strict in one direction and lenient in the other:
+
+- A **malformed** file is a hard failure. `LevelProperties` throws a `RuntimeException` naming the
+  level and the offending detail (the parser's line number, or "the file is empty"). A silently
+  ignored typo in a camera tuning value is far more expensive to debug than a startup crash.
+- An **unknown key** is not a failure. It is skipped, and a line is printed naming the key and the
+  level, so a stale or misspelled property is visible without blocking the load.
+
 ## Save flow
 
 ```mermaid
@@ -53,6 +156,7 @@ sequenceDiagram
     participant User
     participant FilesIOMenu
     participant LevelSaver
+    participant LevelPropertiesSaver
     participant Solids
     participant FileHandle as local file
 
@@ -65,7 +169,26 @@ sequenceDiagram
         LevelSaver->>LevelSaver: join each edge's start vertex as "x y,"
     end
     LevelSaver->>FileHandle: writeString(joined lines, append=false)
+    FilesIOMenu->>LevelPropertiesSaver: saveZonesToFile("tmp.csv", CameraZones.zones())
+    alt no zones and no existing properties.json
+        LevelPropertiesSaver-->>FilesIOMenu: return without writing
+    else
+        LevelPropertiesSaver->>FileHandle: read and re-parse the existing properties.json, if any
+        LevelPropertiesSaver->>LevelPropertiesSaver: replace only the "zones" node
+        LevelPropertiesSaver->>FileHandle: writeString(prettyPrint(json), append=false)
+    end
 ```
+
+`LevelPropertiesSaver` is the only write path for `properties.json`, and it is deliberately
+**read-modify-write**: it re-parses whatever is already on disk as a raw `JsonValue` tree, swaps out
+the `zones` node, and writes the tree back. Keys the editor does not model — `verticalBias`, `bounds`,
+or anything added later — therefore survive a save untouched. A level with no zones **and** no
+existing `properties.json` gets no file at all, so saving a level that never had properties does not
+create an empty stub. Saving an empty zone list to a level that *does* have a properties file empties
+its `zones` and leaves the rest alone.
+
+Only `zones` is written today. `verticalBias` and `bounds` are load-only: there is no editor
+affordance for them, so a hand-authored value round-trips but cannot be changed from inside the game.
 
 Note that despite the `.csv`-looking name, `"tmp.csv"` is used as a **directory name**
 (`LEVEL_PATH + levelName + SOLIDS_FILENAME` → `/levels/tmp.csv/solids.csv`), following the same

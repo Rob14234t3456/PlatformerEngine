@@ -99,6 +99,54 @@ Key characteristics of this graph, elaborated in the other docs:
   rider because `PhysicsSystem` sweeps in the edge's own frame and resolves friction there — see
   [physics-and-collision.md](physics-and-collision.md) (Moving platforms).
 
+### Querying the ECS
+
+`World` offers two ways to ask which entities carry a component type:
+
+- **`entitiesWith(type)`** allocates a fresh `IntArray` per call and returns entities in **creation
+  order** (it walks the `liveEntities` list, not the component store). Callers that keep the result,
+  or that depend on the ordering — `Solids.getSolids()`, level save/load, editor indexing — use this
+  form. It is a load-time / occasional-call API; it is not for the render loop.
+- **`entitiesWithInto(type, out)`** clears the caller's `out` buffer, refills it from the component
+  store, and returns that same buffer. It allocates nothing, so a per-frame caller holds one
+  `IntArray` as a field and reuses it every frame. The result always reflects entities added or
+  removed since the last call — there is no cache to go stale.
+
+The borrowed-buffer contract for `entitiesWithInto`: the buffer belongs to the caller, never to
+`World`, and `World` keeps no reference to it. The returned `IntArray` is that same buffer, valid only
+until the caller's next `entitiesWithInto` call reuses it. Iteration order follows `IntMap` key order,
+which is **unspecified** — a caller that needs a defined order (e.g. level file order) must sort the
+buffer itself or keep its own ordered list.
+
+### Camera targets
+
+> The camera itself — the follow pipeline, deadzone, look-ahead, free-look, zoom zones and
+> confiner — is documented in [camera-system.md](camera-system.md). This section covers only how
+> it joins the ECS.
+
+
+`bob.platformer.engine.camera.CameraTarget` is a plain-data component describing a point the camera
+should keep in frame. It carries `weight` (relative pull when several targets are averaged — the
+player is `1f`, something the camera should merely acknowledge, such as a boss, would be `0.5f`),
+`offsetX` / `offsetY` (a shift of the followed point away from the entity's origin), and `active` (a
+target switched off without removing the component, so a per-frame query's results do not jitter).
+
+The player's entity carries one, registered in the `Player` constructor and cleared with the rest of
+the `World` on level unload, so a respawn or level change never leaves a stale target behind. A future
+entity type — a rideable vehicle, a cutscene marker, a second player — becomes camera-relevant purely
+by setting a `CameraTarget` on its own entity; no camera code changes to accommodate it.
+
+`PlayerCamera`'s focus point *is* defined by these components: every update it queries the active
+`CameraTarget`s through `entitiesWithInto` (into a buffer held as a field, so the query allocates
+nothing) and focuses on their weighted centroid, each target's position shifted by its
+`offsetX` / `offsetY` before being weighted. Targets that are inactive or carry a non-positive weight
+are skipped. With only the player carrying a target of weight `1f` and zero offsets the centroid is
+exactly the player's position, so the follow behaviour is unchanged from before the components were
+consumed. When no target contributes — none exist, all are inactive, or the total weight is zero —
+the focus holds its previous value rather than snapping to the origin, so a despawn/respawn gap does
+not throw the camera at `(0, 0)`. A target entity's position is resolved through its `ParticleRef`
+row in the `ParticleTable`, which is the same row `Player` reads its own position from.
+
 ## Main game loop
 
 `Main` implements libGDX's `ApplicationAdapter` lifecycle. `create()` runs once at startup; `render()` runs
@@ -112,9 +160,11 @@ sequenceDiagram
     participant Player
     participant Solids
     participant PhysicsWorld
+    participant PlayerCamera
 
     GDX->>Main: create()
     Main->>Main: build batch/shapeRenderer/font/viewport
+    Main->>PlayerCamera: new PlayerCamera(viewport)
     Main->>Player: Player.getInstance()
     Note over Player: lazily constructs the singleton,<br/>which creates its entity + particle-table row in PhysicsWorld
     Main->>Menus: new DebuggerMenu(viewport)
@@ -127,32 +177,57 @@ sequenceDiagram
         Main->>Main: input()
         Main->>Player: player.controls()
         Main->>Menus: Menus.controls()
+        Main->>CameraInput: cameraInput.input()
         Main->>Main: logic()
         Main->>Solids: Solids.logic()
         Main->>PhysicsWorld: syncSolids(Solids.getSolids())
         Main->>PhysicsWorld: step(delta)
         Note over PhysicsWorld: steps every registered particle row<br/>(today: just the player's)
+        Main->>PlayerCamera: playerCamera.update(delta)
+        Note over PlayerCamera: zone zoom arbitration → zoom damp → focus (+ vertical bias + look-ahead<br/>+ free-look − fall pan) → deadzone → clamp → damp (settle-aware on Y) → write
         Main->>Main: draw()
         Main->>Solids: Solids.drawFill(fillShapeRenderer)
         Main->>Solids: Solids.drawWireframe(lineShapeRenderer)
-        Main->>Menus: Menus.drawShapes(viewport, lineShapeRenderer, font)
+        Main->>PlayerCamera: playerCamera.drawDebug(lineShapeRenderer)
+        Note over PlayerCamera: no-ops unless the DebuggerMenu deadzone overlay is on
         Main->>Player: player.draw(batch)
-        Main->>Menus: Menus.drawText(batch, viewport, font)
+        Note over Main: hudViewport.apply()
+        Main->>Menus: Menus.drawShapes(hudViewport, lineShapeRenderer, font)
+        Main->>Menus: Menus.drawText(batch, hudViewport, font)
     end
 
     GDX->>Main: dispose()
     Main->>Main: batch.dispose(), lineShapeRenderer.dispose(), fillShapeRenderer.dispose()
 ```
 
-`draw()` is three strictly non-overlapping passes — filled shapes, line shapes, then the sprite/text
-batch — because a `ShapeRenderer` and a `SpriteBatch` cannot be interleaved: each one's `begin()` binds
-its own shader and never restores the other's, so anything the batch has queued flushes under the shape
-shader and comes out as untextured white boxes. That is why menus render in two halves
-(`Menus.drawShapes` / `Menus.drawText`) rather than one call.
+`draw()` is five strictly non-overlapping passes — world filled shapes, world line shapes, the world
+sprite batch, then a HUD line pass and a HUD batch pass — because a `ShapeRenderer` and a `SpriteBatch`
+cannot be interleaved: each one's `begin()` binds its own shader and never restores the other's, so
+anything the batch has queued flushes under the shape shader and comes out as untextured white boxes.
+That is why menus render in two halves (`Menus.drawShapes` / `Menus.drawText`) rather than one call.
+
+The last two passes run in `Main.drawHud` against `hudViewport`, a second `ExtendViewport(12, 8)` that is
+never moved or zoomed. Menus are HUD-space: the world viewport can pan and zoom without dragging the
+menus off-screen or breaking the font scale, which is tuned to the fixed 12×8 window. `resize(w, h)`
+updates both viewports.
 
 Note that `input()` runs before `logic()`, so a key press this frame can affect this frame's physics step
 (e.g. jump input is consumed by `Player.controls()` into the player's particle row before
 `PhysicsWorld.step()` integrates it).
+
+Input is both **polled** and **event-driven**. Most of it is polled: `Player.controls()`,
+`Menus.controls()` and `CameraInput.input()` all read `Gdx.input` once per frame from `input()`. The
+scroll wheel has no polled API, so `create()` installs an `InputMultiplexer` via
+`Gdx.input.setInputProcessor` holding `CameraInputProcessor`, which accumulates wheel deltas as they
+arrive and has them drained inside `CameraInput.input()` — events still take effect at a single
+well-defined point in the frame. New event-driven input goes on that multiplexer rather than calling
+`setInputProcessor` again, which would displace the camera processor.
+
+`logic()` reads `Gdx.graphics.getDeltaTime()` once into a local and passes that same value to both
+`PhysicsWorld.step(delta)` and `playerCamera.update(delta)`, so physics and camera cannot drift apart.
+The camera update runs *after* the step: it follows the position the player is about to be drawn at
+this frame rather than the previous frame's, which removes a one-frame lag between sprite and camera.
+`PlayerCamera` owns the world `viewport` and moves its camera; `hudViewport` is untouched.
 
 ## Package layout
 

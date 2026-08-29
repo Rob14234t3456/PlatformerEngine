@@ -24,6 +24,14 @@ public class Menus {
         return selectedMenu == menu;
     }
 
+    public static AbstractMenu selected() {
+        return selectedMenu;
+    }
+
+    public static boolean isAnySelected() {
+        return selectedMenu != null;
+    }
+
     public static void controls() {
         if (Gdx.input.isKeyJustPressed(CONTROL_CLOSE_MENU)) {
             selectedMenu = null;
@@ -38,6 +46,14 @@ public class Menus {
 
     public static void drawText(Batch batch, Viewport viewport, BitmapFont font) {
         menus.forEach(menu -> menu.drawText(batch, viewport, font));
+    }
+
+    public static void drawWorldShapes(Viewport viewport, ShapeRenderer shapeRenderer, BitmapFont font) {
+        menus.forEach(menu -> menu.drawWorldShapes(viewport, shapeRenderer, font));
+    }
+
+    public static void drawWorldText(Batch batch, Viewport viewport, BitmapFont font) {
+        menus.forEach(menu -> menu.drawWorldText(batch, viewport, font));
     }
 
     public static <T extends AbstractMenu> void addMenu(T menu) {

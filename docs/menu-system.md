@@ -66,6 +66,7 @@ classDiagram
         NONE
         POLYGON
         DELETE
+        ZONE
         +getDisplayName() String
         +next() EditorTool
     }
@@ -132,12 +133,19 @@ binds its own shader and never restores the other's, so anything the `Batch` has
 shape shader still bound and comes out as untextured white boxes. `Main.draw` brackets one shape pass and
 one batch pass, and every menu contributes to each in turn.
 
+Menus draw in HUD space, not world space. `Main` keeps a second `ExtendViewport(12, 8)` — `hudViewport` —
+that is never moved or zoomed, and `Main.drawHud` applies it and passes it to `Menus.drawShapes` /
+`Menus.drawText` after the three world passes have finished. The render loop is therefore five passes:
+world filled shapes, world line shapes, world sprite batch, then the HUD line pass and HUD batch pass.
+Because the HUD viewport stays fixed, the layout origin and the `.0066f` font scale keep matching the
+12×8 window no matter what the world camera does.
+
 ## The three menus
 
 | Menu | Toggle key | Options |
 |---|---|---|
 | `DebuggerMenu` | `F1` | Player X (read-only), Player Y (read-only), "Bring player to cursor" (teleport to mouse in world space), "Screenshot" (writes `screenshots/screenshot1.png` via `Gdx.files.external`), "Wireframe: on/off" (toggles the edge/arrowhead overlay drawn over the solid fill, off by default) |
-| `EditorMenu` | `F2` | One "Tool: None/Polygon/Delete" row that cycles through `EditorTool` on `ENTER`. Mouse input is dispatched per tool (see below). Also renders the active tool's affordance — the polygon preview or the delete highlight — independent of whether this menu is open (see [Editor tool modes](#editor-tool-modes)) |
+| `EditorMenu` | `F2` | A "Tool: None/Polygon/Delete/Zone" row that cycles through `EditorTool` on `ENTER`, followed by three rows that edit the selected camera zone ("Zone bias", "Zone zoom", "Zone zoom control" — see [The zone tool](#the-zone-tool)). Mouse input is dispatched per tool (see below). Also renders the active tool's affordance — the polygon preview, the delete highlight or the zone outlines — independent of whether this menu is open (see [Editor tool modes](#editor-tool-modes)) |
 | `FilesIOMenu` | `F3` | "Save Level" / "Load Level" (both hardcoded to `tmp.csv`, see [level-format-and-io.md](level-format-and-io.md)), plus one auto-generated "loadLevel: `<name>`" option per subdirectory of `assets/levels/` |
 
 ### Editor tool modes
@@ -151,6 +159,7 @@ adding a tool to the enum is a compile error at the dispatch site rather than a 
 | `None` | nothing | nothing |
 | `Polygon` | buffers a vertex at the cursor's world position — unless the cursor is within `CLOSE_RADIUS` of the buffer's *first* vertex and at least 2 vertices are already buffered, in which case it **closes the loop**: creates the `Solid` via `Solids.createSolid()` and registers it with the buffered vertices, in order (see below) | discards the buffer; nothing was ever registered, so there is nothing left behind |
 | `Delete` | destroys the highlighted target via `Solids.destroySolid`, or is a no-op with a status message when nothing is in pick range | nothing |
+| `Zone` | press-drag-release draws a new `CameraZone` over the dragged rectangle; a drag too small to be a zone instead *selects* the zone under the release point (see below) | deletes the zone under the cursor |
 
 Nothing reaches `Solids` — and therefore nothing reaches the `EdgeTable` or a saved level file — until the
 loop closes. This is [P1-08](backlog/part-1/08-discard-in-progress-solid.md): right-clicking mid-polygon,
@@ -247,6 +256,42 @@ same reasoning covers the polygon preview, so the override dispatches on the sam
 over `EditorTool` that `controls()` uses — again with no `default`, so a new tool is a compile error at
 the draw site rather than a mode that silently renders nothing.
 
+### The zone tool
+
+`Tool: Zone` authors the `CameraZone` entities that [camera-system.md](camera-system.md) describes, so
+zones can be placed in-game instead of hand-edited into `properties.json`.
+
+Creation is a press-drag-release gesture, not a two-click one: `zoneControls()` records the world
+position on `isButtonJustPressed(LEFT)` and commits when the button is no longer held. The committed
+rectangle is normalised — the origin is the componentwise minimum of the two corners and the extents
+are absolute — so dragging right-to-left or bottom-to-top produces the same zone as the forward drag.
+A drag whose area falls below `MIN_ZONE_AREA` is *not* committed; a click, or a jittered near-click,
+would otherwise leave a degenerate zone that is impossible to see and impossible to right-click off.
+That sub-threshold gesture is instead read as a selection: it selects the zone under the release point
+if there is one, and reports `"too small - no zone created"` if there is not.
+
+Exactly one zone is selected at a time — the one just drawn or just clicked — and it is the target of
+the three value rows below the tool row. Each row cycles its field through a fixed list of steps and
+then through an `unset` position, which is what clears `hasVerticalBias` / `hasZoom` and returns the
+zone to inheriting the global value. `Zone zoom control` toggles `ZoomControl.UPHOLD`/`OVERRIDE`.
+Selection is deliberately not persisted: `discardInProgress()` clears it along with the in-progress
+drag, so a tool switch cannot leave a stale zone wired to the value rows.
+
+Right-clicking deletes the zone under the cursor immediately, with the status line saying so — there is
+no undo, and dragging or resizing an existing zone is not supported yet. Both are follow-up work.
+
+`drawZones()` renders every zone as an outline in the editor's `ShapeRenderer` pass, the selected one in
+a distinct colour, plus a live outline of the in-progress drag. Like the polygon preview and the delete
+highlight it is not gated on `Menus.isSelected(this)`, for the same reason: the click that creates or
+deletes a zone runs while the menu is closed, so the outlines must be visible then too.
+
+Zones reach disk through `LevelPropertiesSaver.saveZonesToFile`, the first *write* path for
+`properties.json`. It is read-modify-write, not a fresh serialisation: it parses the existing file,
+replaces only the `zones` key and writes the rest back untouched, so properties the editor does not
+model survive a save. A level with no zones and no existing properties file is left without one rather
+than gaining an empty stub. `FilesIOMenu`'s existing "Save Level" option writes solids and zones
+together; there is no separate save-zones action.
+
 ### Status line and failing actions
 
 `AbstractMenu` keeps a single `String status`, set by subclasses through `protected setStatus(String)`
@@ -270,7 +315,7 @@ public `doNothing()` method exists on `AbstractMenu` purely to be passed around 
 ## Layout
 
 Menus are positioned with a handful of instance/constant fields on `AbstractMenu`: a fixed `x`/`y` origin
-(`0.5, 0.5` world units from the top-left of the current viewport) and `ROW_SPACING`/`ROW_HEIGHT` (both
+(`0.5, 0.5` world units from the top-left of the HUD viewport) and `ROW_SPACING`/`ROW_HEIGHT` (both
 `0.2`).
 
 The background box sizes itself to its contents. `getDisplayHeight()` counts the options plus the status

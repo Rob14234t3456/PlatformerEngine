@@ -1,6 +1,8 @@
 package bob.platformer.engine.objects.particles.player;
 
+import bob.platformer.engine.camera.CameraTarget;
 import bob.platformer.engine.objects.particles.Particle;
+import bob.platformer.engine.physics.PhysicsWorld;
 import bob.platformer.engine.render.Renderable;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
@@ -34,6 +36,11 @@ public class Player extends Particle implements Renderable {
 
         playerState = PlayerStates.IDLE;
         setBounce(.2f);
+
+        CameraTarget cameraTarget = new CameraTarget();
+        cameraTarget.weight = 1f;
+        cameraTarget.active = true;
+        PhysicsWorld.getInstance().world().set(getEntity(), cameraTarget);
     }
 
     public static final int CONTROL_MOVE_RIGHT = Input.Keys.D;
