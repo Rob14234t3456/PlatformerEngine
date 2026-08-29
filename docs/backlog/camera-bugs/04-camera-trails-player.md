@@ -97,8 +97,8 @@ Relevant player constants: `MOVE_SPEED = 10f`, `JUMP_SPEED = 9f`, `WIDTH = 1f`, 
 
 Note the airborne trap when building a fixture: `Player.isGrounded()` is false unless
 `updateGroundContact` has run, which happens only inside `player.controls()`, so a fixture that never
-calls it is permanently airborne — and an airborne camera uses `AIRBORNE_DEADZONE_SCALE = 4f` on the
-vertical deadzone. Use `testsupport.Grounding.ground(player)`, and zero the velocity before grounding.
+calls it is permanently airborne — and an airborne camera scales the vertical deadzone by
+`RISING_DEADZONE_SCALE`/`FALLING_DEADZONE_SCALE` according to vertical velocity. Use `testsupport.Grounding.ground(player)`, and zero the velocity before grounding.
 
 ### Rejected alternative
 
