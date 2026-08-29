@@ -9,7 +9,11 @@ test; `lwjgl3` is the desktop launcher and holds no logic.
 |---|---|
 | Run the game | `./gradlew lwjgl3:run` |
 | Build, test, enforce the coverage floor | `./gradlew build` |
-| Tests only, plus `core/build/reports/jacoco/test/html/index.html` | `./gradlew :core:test` |
+| Tests and coverage report only | `./gradlew :core:check` |
+| Tests only | `./gradlew :core:test` |
+
+Any run that reaches `check` prints a line/branch coverage summary and the path to the HTML report
+(`core/build/reports/jacoco/test/html/index.html`); XML for tooling sits beside it.
 
 `UnsupportedClassVersionError ... class file version 61.0` means the wrong JDK, never a broken build
 script - check `JAVA_HOME`, not `java -version`. `BUILD SUCCESSFUL` with `test NO-SOURCE` means the

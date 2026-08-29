@@ -49,18 +49,21 @@ jacocoTestReport {
 // delegates, so there is nothing to assert that a unit test could reach without a real GL context.
 def coverageExclusions = ['bob/platformer/engine/Main.class']
 
+def lineCoverageFloor = 0.90
+def branchCoverageFloor = 0.85
+
 jacocoTestCoverageVerification {
   violationRules {
     rule {
       limit {
         counter = 'LINE'
         value = 'COVEREDRATIO'
-        minimum = 0.90
+        minimum = lineCoverageFloor
       }
       limit {
         counter = 'BRANCH'
         value = 'COVEREDRATIO'
-        minimum = 0.85
+        minimum = branchCoverageFloor
       }
     }
   }
@@ -79,4 +82,29 @@ jacocoTestReport {
   }
 }
 
+tasks.register('coverageSummary') {
+  dependsOn jacocoTestReport
+  def xmlReport = layout.buildDirectory.file('reports/jacoco/test/jacocoTestReport.xml')
+  def htmlReport = layout.buildDirectory.file('reports/jacoco/test/html/index.html')
+  doLast {
+    def slurper = new groovy.xml.XmlSlurper()
+    slurper.setFeature('http://apache.org/xml/features/disallow-doctype-decl', false)
+    slurper.setFeature('http://apache.org/xml/features/nonvalidating/load-external-dtd', false)
+    def counters = slurper.parse(xmlReport.get().asFile).'counter'
+      .collectEntries { [(it.@type.text()): [missed: it.@missed.text() as int, covered: it.@covered.text() as int]] }
+    def format = { name, floor ->
+      def c = counters[name]
+      def ratio = c.covered / (c.covered + c.missed)
+      def verdict = ratio >= floor ? 'ok' : 'BELOW FLOOR'
+      String.format('  %-6s %6.2f%% covered (%d/%d), floor %.0f%% - %s',
+        name.toLowerCase(), ratio * 100, c.covered, c.covered + c.missed, floor * 100, verdict)
+    }
+    logger.lifecycle('Coverage for :core, excluding ' + coverageExclusions.join(', '))
+    logger.lifecycle(format('LINE', lineCoverageFloor))
+    logger.lifecycle(format('BRANCH', branchCoverageFloor))
+    logger.lifecycle('  report: ' + htmlReport.get().asFile.toURI())
+  }
+}
+
+jacocoTestCoverageVerification.dependsOn coverageSummary
 check.dependsOn jacocoTestCoverageVerification
