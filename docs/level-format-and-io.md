@@ -54,8 +54,8 @@ is pressed is what gets written to disk.
 
 `assets/levels/<level-name>/properties.json` holds that level's scalar configuration — the per-level
 knobs that are not geometry. It is **optional**: a level directory with no `properties.json` loads
-with every value at its default, nothing is written out, and nothing is logged. Every level shipped
-today is in exactly that state.
+with every value at its default, and nothing is logged. Every level shipped today is in exactly that
+state, and saving such a level does not create the file — see [Save flow](#save-flow).
 
 `LevelLoader.loadLevel(FileHandle)` reads it before the solids and hands the result to
 `LevelLoader.getLevelProperties()`. `LevelProperties` is a plain-data object whose public fields are
@@ -156,6 +156,7 @@ sequenceDiagram
     participant User
     participant FilesIOMenu
     participant LevelSaver
+    participant LevelPropertiesSaver
     participant Solids
     participant FileHandle as local file
 
@@ -168,7 +169,26 @@ sequenceDiagram
         LevelSaver->>LevelSaver: join each edge's start vertex as "x y,"
     end
     LevelSaver->>FileHandle: writeString(joined lines, append=false)
+    FilesIOMenu->>LevelPropertiesSaver: saveZonesToFile("tmp.csv", CameraZones.zones())
+    alt no zones and no existing properties.json
+        LevelPropertiesSaver-->>FilesIOMenu: return without writing
+    else
+        LevelPropertiesSaver->>FileHandle: read and re-parse the existing properties.json, if any
+        LevelPropertiesSaver->>LevelPropertiesSaver: replace only the "zones" node
+        LevelPropertiesSaver->>FileHandle: writeString(prettyPrint(json), append=false)
+    end
 ```
+
+`LevelPropertiesSaver` is the only write path for `properties.json`, and it is deliberately
+**read-modify-write**: it re-parses whatever is already on disk as a raw `JsonValue` tree, swaps out
+the `zones` node, and writes the tree back. Keys the editor does not model — `verticalBias`, `bounds`,
+or anything added later — therefore survive a save untouched. A level with no zones **and** no
+existing `properties.json` gets no file at all, so saving a level that never had properties does not
+create an empty stub. Saving an empty zone list to a level that *does* have a properties file empties
+its `zones` and leaves the rest alone.
+
+Only `zones` is written today. `verticalBias` and `bounds` are load-only: there is no editor
+affordance for them, so a hand-authored value round-trips but cannot be changed from inside the game.
 
 Note that despite the `.csv`-looking name, `"tmp.csv"` is used as a **directory name**
 (`LEVEL_PATH + levelName + SOLIDS_FILENAME` → `/levels/tmp.csv/solids.csv`), following the same

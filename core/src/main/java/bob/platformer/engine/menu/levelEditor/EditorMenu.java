@@ -54,6 +54,9 @@ public class EditorMenu extends AbstractMenu {
     // ASCII deliberately: assets/arial.fnt has no glyph for the tick that
     // docs/backlog/part-1/07-winding-indicator.md's wording used, and a missing glyph renders as a
     // box. The rest of this menu's status messages are lowercase ASCII too.
+    private static final String WINDING_CLOCKWISE = "CW - ok";
+    private static final String WINDING_COUNTER_CLOCKWISE = "CCW - will be reversed";
+
     private static final float MIN_ZONE_AREA = .25f;
     private static final Color ZONE_COLOUR = new Color(0x4fa8ffff);
     private static final Color SELECTED_ZONE_COLOUR = new Color(0xffd24fff);
@@ -61,9 +64,6 @@ public class EditorMenu extends AbstractMenu {
     private static final float[] ZONE_ZOOM_STEPS = {.5f, .75f, 1f, 1.5f, 2f};
     private static final String UNSET = "unset";
     private static final String NO_ZONE_SELECTED = "no zone selected";
-
-    private static final String WINDING_CLOCKWISE = "CW - ok";
-    private static final String WINDING_COUNTER_CLOCKWISE = "CCW - will be reversed";
 
     private EditorTool tool = EditorTool.NONE;
     private final Viewport viewport;
