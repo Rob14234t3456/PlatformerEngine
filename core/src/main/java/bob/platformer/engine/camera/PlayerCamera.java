@@ -34,7 +34,9 @@ public class PlayerCamera {
     private static final float LOOK_AHEAD_SPEED_REFERENCE = Player.MOVE_SPEED;
     private static final float LOOK_AHEAD_STIFFNESS = 3f;
 
-    private static final float AIRBORNE_DEADZONE_SCALE = 4f;
+    private static final float RISING_DEADZONE_SCALE = 3f;
+    private static final float FALLING_DEADZONE_SCALE = 1.25f;
+    private static final float MAX_VERTICAL_LAG = 1f;
 
     private static final float LANDING_SETTLE_STIFFNESS = 12f;
     private static final float SETTLE_DECAY = 4f;
@@ -98,7 +100,7 @@ public class PlayerCamera {
         wasGrounded = grounded;
         settleWeight = Damping.towards(settleWeight, 0f, SETTLE_DECAY, delta);
 
-        float verticalScale = grounded ? 1f : AIRBORNE_DEADZONE_SCALE;
+        float verticalScale = grounded ? 1f : airborneDeadzoneScale();
         deadzone.halfWidth = Deadzone.HALF_WIDTH * camera.zoom;
         deadzone.halfHeight = Deadzone.HALF_HEIGHT * camera.zoom * verticalScale;
 
@@ -123,7 +125,10 @@ public class PlayerCamera {
         populateConfiner();
         clampToBounds(target);
 
-        float verticalStiffness = MathUtils.lerp(FOLLOW_STIFFNESS, LANDING_SETTLE_STIFFNESS, settleWeight);
+        float fallStiffness = Math.max(-rawVelocity.y, 0f) / MAX_VERTICAL_LAG;
+        float verticalStiffness = Math.max(
+                MathUtils.lerp(FOLLOW_STIFFNESS, LANDING_SETTLE_STIFFNESS, settleWeight),
+                fallStiffness);
         float nextX = Damping.towards(position.x, target.x, FOLLOW_STIFFNESS, delta);
         float nextY = Damping.towards(position.y, target.y, verticalStiffness, delta);
         camera.position.set(nextX, nextY, 0f);
@@ -263,6 +268,11 @@ public class PlayerCamera {
             zoomTarget = playerZoomTarget;
         }
         previousZone = zone;
+    }
+
+    private float airborneDeadzoneScale() {
+        float risingRatio = MathUtils.clamp(rawVelocity.y / Player.JUMP_SPEED, 0f, 1f);
+        return MathUtils.lerp(FALLING_DEADZONE_SCALE, RISING_DEADZONE_SCALE, risingRatio);
     }
 
     private void computeFocus(Vector2 out) {

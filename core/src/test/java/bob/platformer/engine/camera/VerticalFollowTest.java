@@ -24,6 +24,8 @@ class VerticalFollowTest extends AcceptanceTest {
 
     private static final float GRAVITY = -12f;
     private static final float STEP = 1f / 240f;
+    private static final float FALLING_DEADZONE_SCALE = 1.25f;
+    private static final float AIRBORNE_HALF_HEIGHT = Deadzone.HALF_HEIGHT * FALLING_DEADZONE_SCALE;
 
     private Viewport viewport;
     private PlayerCamera playerCamera;
@@ -78,7 +80,7 @@ class VerticalFollowTest extends AcceptanceTest {
     }
 
     @Test
-    void aJumpStraightUpAndBackDownLeavesTheCameraHeightUnchanged() {
+    void aJumpStraightUpAndBackDownSettlesBackToTheRestingHeightOnLanding() {
         Player player = createPlayerAt(12f, 12f);
         playerCamera.snapToTarget();
         assertThat(player.isGrounded()).isFalse();
@@ -86,6 +88,7 @@ class VerticalFollowTest extends AcceptanceTest {
         float resting = camera().position.y;
         float airtime = -2f * JUMP_SPEED / GRAVITY;
         float peakOffset = 0f;
+        float peakCameraRise = 0f;
 
         int steps = Math.round(airtime / STEP);
         for (int i = 0; i <= steps; i++) {
@@ -95,11 +98,23 @@ class VerticalFollowTest extends AcceptanceTest {
             player.setPosition(12f, 12f + offset);
             playerCamera.update(STEP);
 
-            assertThat(camera().position.y).isCloseTo(resting, within(1e-4f));
+            peakCameraRise = Math.max(peakCameraRise, camera().position.y - resting);
+            assertThat(camera().position.y - resting).isLessThanOrEqualTo(peakOffset);
         }
 
-        assertThat(peakOffset).isGreaterThan(Deadzone.HALF_HEIGHT);
-        assertThat(camera().position.y).isCloseTo(resting, within(1e-4f));
+        assertThat(peakOffset).isGreaterThan(AIRBORNE_HALF_HEIGHT);
+        assertThat(peakCameraRise).isGreaterThan(.5f);
+
+        run(4f);
+
+        assertThat(camera().position.y)
+            .isCloseTo(resting + AIRBORNE_HALF_HEIGHT, within(1e-3f));
+
+        ground(player);
+        run(4f);
+
+        assertThat(camera().position.y)
+            .isCloseTo(resting + Deadzone.HALF_HEIGHT, within(1e-3f));
         assertThat(camera().position.x).isCloseTo(12f, within(1e-4f));
     }
 
@@ -114,7 +129,8 @@ class VerticalFollowTest extends AcceptanceTest {
         run(6f);
 
         assertThat(camera().position.y).isLessThan(resting);
-        assertThat(camera().position.y).isCloseTo(10.35f, within(1e-3f));
+        assertThat(camera().position.y)
+            .isCloseTo(6f + VERTICAL_BIAS + AIRBORNE_HALF_HEIGHT, within(1e-3f));
     }
 
     @Test
@@ -159,7 +175,8 @@ class VerticalFollowTest extends AcceptanceTest {
         player.setPosition(12f, 14f);
         run(2f);
 
-        assertThat(camera().position.y).isCloseTo(resting, within(1e-4f));
+        assertThat(camera().position.y)
+            .isCloseTo(14f + VERTICAL_BIAS - AIRBORNE_HALF_HEIGHT, within(1e-3f));
 
         ground(player);
         run(4f);
