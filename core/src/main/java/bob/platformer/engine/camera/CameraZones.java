@@ -31,10 +31,35 @@ public final class CameraZones {
         if (zones == null) {
             return;
         }
-        World world = PhysicsWorld.getInstance().world();
         for (CameraZone zone : zones) {
-            world.set(world.createEntity(), zone);
+            addZone(zone);
         }
+    }
+
+    public static void addZone(CameraZone zone) {
+        World world = PhysicsWorld.getInstance().world();
+        world.set(world.createEntity(), zone);
+    }
+
+    public static void removeZone(CameraZone zone) {
+        World world = PhysicsWorld.getInstance().world();
+        IntArray entities = world.entitiesWith(CameraZone.class);
+        for (int i = 0; i < entities.size; i++) {
+            if (world.get(entities.get(i), CameraZone.class) == zone) {
+                world.destroyEntity(entities.get(i));
+                return;
+            }
+        }
+    }
+
+    public static Array<CameraZone> zones() {
+        World world = PhysicsWorld.getInstance().world();
+        IntArray entities = world.entitiesWith(CameraZone.class);
+        Array<CameraZone> result = new Array<>(entities.size);
+        for (int i = 0; i < entities.size; i++) {
+            result.add(world.get(entities.get(i), CameraZone.class));
+        }
+        return result;
     }
 
     public static boolean contains(CameraZone zone, float x, float y) {

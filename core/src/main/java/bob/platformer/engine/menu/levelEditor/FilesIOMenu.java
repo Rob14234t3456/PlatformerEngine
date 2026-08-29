@@ -1,8 +1,10 @@
 package bob.platformer.engine.menu.levelEditor;
 
+import bob.platformer.engine.camera.CameraZones;
 import bob.platformer.engine.camera.PlayerCamera;
 import bob.platformer.engine.files.LevelDirectory;
 import bob.platformer.engine.files.LevelLoader;
+import bob.platformer.engine.files.LevelPropertiesSaver;
 import bob.platformer.engine.files.LevelSaver;
 import bob.platformer.engine.menu.AbstractMenu;
 import bob.platformer.engine.menu.MenuOption;
@@ -28,7 +30,7 @@ public class FilesIOMenu extends AbstractMenu {
         addOption(
             new MenuOption(
                 () -> "Save Level",
-                () -> LevelSaver.saveSolidsToFile(DEFAULT_SAVE_FILENAME, Solids.getInstance().getSolids())));
+                FilesIOMenu::saveLevel));
 
         addOption(
             new MenuOption(
@@ -41,6 +43,11 @@ public class FilesIOMenu extends AbstractMenu {
                 new MenuOption(
                     () -> "loadLevel: " + file.name(),
                     () -> loadLevel(file))));
+    }
+
+    private static void saveLevel() {
+        LevelSaver.saveSolidsToFile(DEFAULT_SAVE_FILENAME, Solids.getInstance().getSolids());
+        LevelPropertiesSaver.saveZonesToFile(DEFAULT_SAVE_FILENAME, CameraZones.zones());
     }
 
     private void loadLevel(String levelName) {

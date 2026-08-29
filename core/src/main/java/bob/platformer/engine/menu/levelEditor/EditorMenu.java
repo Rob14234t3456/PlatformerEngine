@@ -1,5 +1,8 @@
 package bob.platformer.engine.menu.levelEditor;
 
+import bob.platformer.engine.camera.CameraZone;
+import bob.platformer.engine.camera.CameraZones;
+import bob.platformer.engine.camera.ZoomControl;
 import bob.platformer.engine.menu.AbstractMenu;
 import bob.platformer.engine.menu.MenuOption;
 import bob.platformer.engine.objects.solids.Solid;
@@ -51,6 +54,14 @@ public class EditorMenu extends AbstractMenu {
     // ASCII deliberately: assets/arial.fnt has no glyph for the tick that
     // docs/backlog/part-1/07-winding-indicator.md's wording used, and a missing glyph renders as a
     // box. The rest of this menu's status messages are lowercase ASCII too.
+    private static final float MIN_ZONE_AREA = .25f;
+    private static final Color ZONE_COLOUR = new Color(0x4fa8ffff);
+    private static final Color SELECTED_ZONE_COLOUR = new Color(0xffd24fff);
+    private static final float[] ZONE_BIAS_STEPS = {-.4f, -.2f, 0f, .2f, .4f};
+    private static final float[] ZONE_ZOOM_STEPS = {.5f, .75f, 1f, 1.5f, 2f};
+    private static final String UNSET = "unset";
+    private static final String NO_ZONE_SELECTED = "no zone selected";
+
     private static final String WINDING_CLOCKWISE = "CW - ok";
     private static final String WINDING_COUNTER_CLOCKWISE = "CCW - will be reversed";
 
@@ -75,12 +86,19 @@ public class EditorMenu extends AbstractMenu {
     // would have used, not a second unproject taken later in the frame.
     private Vector2 polygonCursor;
 
+    private Vector2 zoneDragStart;
+    private Vector2 zoneCursor;
+    private CameraZone selectedZone;
+
     public EditorMenu(Viewport viewport) {
         super(Input.Keys.F2);
 
         this.viewport = viewport;
 
         addOption(new MenuOption(() -> "Tool: " + tool.getDisplayName(), this::cycleTool));
+        addOption(new MenuOption(this::zoneBiasText, this::cycleZoneBias));
+        addOption(new MenuOption(this::zoneZoomText, this::cycleZoneZoom));
+        addOption(new MenuOption(this::zoneZoomControlText, this::cycleZoneZoomControl));
     }
 
     public EditorTool getTool() {
@@ -96,6 +114,7 @@ public class EditorMenu extends AbstractMenu {
         switch (tool) {
             case POLYGON -> polygonControls();
             case DELETE -> deleteControls();
+            case ZONE -> zoneControls();
             case NONE -> { }
         }
     }
@@ -271,6 +290,9 @@ public class EditorMenu extends AbstractMenu {
         clearDeleteTarget();
         deleteCursor = null;
         polygonCursor = null;
+        zoneDragStart = null;
+        zoneCursor = null;
+        selectedZone = null;
     }
 
     private Vector2 cursorWorldPosition() {
@@ -334,6 +356,7 @@ public class EditorMenu extends AbstractMenu {
         switch (tool) {
             case POLYGON -> drawPolygonPreview(shapeRenderer);
             case DELETE -> drawDeleteHighlight(shapeRenderer);
+            case ZONE -> drawZones(shapeRenderer);
             case NONE -> { }
         }
     }
@@ -376,6 +399,154 @@ public class EditorMenu extends AbstractMenu {
         deleteTargetShape.getEdges().forEach(line -> shapeRenderer.line(line.vector1, line.vector2));
         shapeRenderer.line(deleteCursor, deleteTargetCentroid);
         drawCross(shapeRenderer, deleteTargetCentroid);
+        shapeRenderer.setColor(Color.WHITE);
+    }
+
+    private void zoneControls() {
+
+        zoneCursor = cursorWorldPosition();
+
+        if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            zoneDragStart = new Vector2(zoneCursor);
+        } else if (zoneDragStart != null && !Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+            commitZone(zoneDragStart, zoneCursor);
+            zoneDragStart = null;
+        }
+
+        if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+            deleteZoneAtCursor();
+        }
+    }
+
+    private void commitZone(Vector2 dragStart, Vector2 dragEnd) {
+
+        float x = Math.min(dragStart.x, dragEnd.x);
+        float y = Math.min(dragStart.y, dragEnd.y);
+        float width = Math.abs(dragEnd.x - dragStart.x);
+        float height = Math.abs(dragEnd.y - dragStart.y);
+
+        if (width * height < MIN_ZONE_AREA) {
+            selectedZone = CameraZones.getInstance().zoneAt(dragEnd.x, dragEnd.y);
+            setStatus(selectedZone == null ? "too small - no zone created" : "zone selected");
+            return;
+        }
+
+        CameraZone zone = new CameraZone();
+        zone.x = x;
+        zone.y = y;
+        zone.width = width;
+        zone.height = height;
+        CameraZones.addZone(zone);
+        selectedZone = zone;
+        setStatus("zone placed");
+    }
+
+    private void deleteZoneAtCursor() {
+
+        CameraZone target = CameraZones.getInstance().zoneAt(zoneCursor.x, zoneCursor.y);
+        if (target == null) {
+            setStatus("no zone under the cursor - nothing deleted");
+            return;
+        }
+
+        CameraZones.removeZone(target);
+        if (selectedZone == target) {
+            selectedZone = null;
+        }
+        setStatus("zone deleted - no undo");
+    }
+
+    private String zoneBiasText() {
+
+        if (selectedZone == null || !selectedZone.hasVerticalBias) {
+            return "Zone bias: " + UNSET;
+        }
+        return "Zone bias: " + selectedZone.verticalBias;
+    }
+
+    private void cycleZoneBias() {
+
+        if (selectedZone == null) {
+            setStatus(NO_ZONE_SELECTED);
+            return;
+        }
+
+        int next = nextStep(ZONE_BIAS_STEPS, selectedZone.hasVerticalBias, selectedZone.verticalBias);
+        selectedZone.hasVerticalBias = next < ZONE_BIAS_STEPS.length;
+        if (selectedZone.hasVerticalBias) {
+            selectedZone.verticalBias = ZONE_BIAS_STEPS[next];
+        }
+    }
+
+    private String zoneZoomText() {
+
+        if (selectedZone == null || !selectedZone.hasZoom) {
+            return "Zone zoom: " + UNSET;
+        }
+        return "Zone zoom: " + selectedZone.zoom;
+    }
+
+    private void cycleZoneZoom() {
+
+        if (selectedZone == null) {
+            setStatus(NO_ZONE_SELECTED);
+            return;
+        }
+
+        int next = nextStep(ZONE_ZOOM_STEPS, selectedZone.hasZoom, selectedZone.zoom);
+        selectedZone.hasZoom = next < ZONE_ZOOM_STEPS.length;
+        if (selectedZone.hasZoom) {
+            selectedZone.zoom = ZONE_ZOOM_STEPS[next];
+        }
+    }
+
+    private static int nextStep(float[] steps, boolean set, float current) {
+
+        if (!set) {
+            return 0;
+        }
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == current) {
+                return i + 1;
+            }
+        }
+        return 0;
+    }
+
+    private String zoneZoomControlText() {
+
+        return "Zone zoom control: "
+                + (selectedZone == null ? UNSET : selectedZone.zoomControl.name());
+    }
+
+    private void cycleZoneZoomControl() {
+
+        if (selectedZone == null) {
+            setStatus(NO_ZONE_SELECTED);
+            return;
+        }
+
+        selectedZone.zoomControl = selectedZone.zoomControl == ZoomControl.UPHOLD
+                ? ZoomControl.OVERRIDE
+                : ZoomControl.UPHOLD;
+    }
+
+    private void drawZones(ShapeRenderer shapeRenderer) {
+
+        for (CameraZone zone : CameraZones.zones()) {
+            shapeRenderer.setColor(zone == selectedZone ? SELECTED_ZONE_COLOUR : ZONE_COLOUR);
+            shapeRenderer.rect(zone.x, zone.y, zone.width, zone.height);
+        }
+
+        if (zoneDragStart != null && zoneCursor != null) {
+            shapeRenderer.setColor(PENDING_EDGE_COLOUR);
+            shapeRenderer.rect(
+                    Math.min(zoneDragStart.x, zoneCursor.x),
+                    Math.min(zoneDragStart.y, zoneCursor.y),
+                    Math.abs(zoneCursor.x - zoneDragStart.x),
+                    Math.abs(zoneCursor.y - zoneDragStart.y));
+        }
+
         shapeRenderer.setColor(Color.WHITE);
     }
 

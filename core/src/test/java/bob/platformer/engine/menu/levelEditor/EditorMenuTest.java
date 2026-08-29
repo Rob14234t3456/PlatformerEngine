@@ -94,7 +94,7 @@ class EditorMenuTest extends AcceptanceTest {
     }
 
     @Test
-    void toolCycleWrapsNoneToPolygonToDeleteToNone() {
+    void toolCycleWrapsNoneToPolygonToDeleteToZoneToNone() {
         EditorMenu editorMenu = new EditorMenu(mock(Viewport.class));
 
         assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: None");
@@ -104,6 +104,9 @@ class EditorMenuTest extends AcceptanceTest {
 
         editorMenu.getPointedOption().runAction();
         assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: Delete");
+
+        editorMenu.getPointedOption().runAction();
+        assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: Zone");
 
         editorMenu.getPointedOption().runAction();
         assertThat(editorMenu.getPointedOption().displayText().get()).isEqualTo("Tool: None");
@@ -134,7 +137,9 @@ class EditorMenuTest extends AcceptanceTest {
         editorMenu.controls();
         editorMenu.controls();
 
-        // POLYGON -> DELETE -> NONE -> POLYGON: the round trip must not resume the old polygon
+        // POLYGON -> DELETE -> ZONE -> NONE -> POLYGON: the round trip must not resume the old
+        // polygon
+        editorMenu.getPointedOption().runAction();
         editorMenu.getPointedOption().runAction();
         editorMenu.getPointedOption().runAction();
         editorMenu.getPointedOption().runAction();
