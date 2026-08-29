@@ -4,7 +4,6 @@ import bob.platformer.engine.objects.solids.Solid;
 import bob.platformer.engine.physics.PhysicsWorld;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
-import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
@@ -16,6 +15,7 @@ import util.geometry.Line2;
 
 import java.util.List;
 
+import static bob.platformer.engine.objects.particles.player.PlayMode.LOOP;
 import static bob.platformer.engine.objects.particles.player.Player.CONTROL_MOVE_JUMP;
 import static bob.platformer.engine.objects.particles.player.Player.CONTROL_MOVE_LEFT;
 import static bob.platformer.engine.objects.particles.player.Player.CONTROL_MOVE_RIGHT;
@@ -25,10 +25,12 @@ import static bob.platformer.engine.objects.particles.player.Player.JUMP_SPEED;
 import static bob.platformer.engine.objects.particles.player.Player.MOVE_SPEED;
 import static bob.platformer.engine.objects.particles.player.Player.RETAINED_JUMP_VELOCITY;
 import static bob.platformer.engine.objects.particles.player.Player.createForTesting;
-import static bob.platformer.engine.objects.particles.player.PlayerStates.FALLING;
-import static bob.platformer.engine.objects.particles.player.PlayerStates.IDLE;
-import static bob.platformer.engine.objects.particles.player.PlayerStates.JUMPING;
-import static bob.platformer.engine.objects.particles.player.PlayerStates.WALKING;
+import static bob.platformer.engine.objects.particles.player.AnimationState.BOUNCE;
+import static bob.platformer.engine.objects.particles.player.AnimationState.FALL;
+import static bob.platformer.engine.objects.particles.player.AnimationState.IDLE;
+import static bob.platformer.engine.objects.particles.player.AnimationState.LAND_SOFT;
+import static bob.platformer.engine.objects.particles.player.AnimationState.RISE;
+import static bob.platformer.engine.objects.particles.player.AnimationState.WALK;
 import static bob.platformer.engine.objects.solids.Solids.createSolid;
 import static bob.platformer.engine.physics.PhysicsWorld.getInstance;
 import static java.lang.Math.ceil;
@@ -52,6 +54,8 @@ class PlayerTest extends AcceptanceTest {
      * plausible frame time rather than the coarse {@link #DELTA} the velocity tests use.
      */
     private static final float FRAME = 1f / 60f;
+
+    private static final int MAX_TRANSIENT_FRAMES = 20;
 
     @BeforeEach
     void mockGraphics() {
@@ -85,6 +89,16 @@ class PlayerTest extends AcceptanceTest {
             .findFirst()
             .orElseThrow(() -> new AssertionError("no edge from " + edgeStart + " to " + edgeEnd));
         physicsWorld.particles().setContact(player.getRow(), solid.getEntity(), indexInBlock);
+    }
+
+    private void advanceUntilTheLandingTransientEnds(Player player) {
+        for (int frame = 0; frame < MAX_TRANSIENT_FRAMES; frame++) {
+            player.controls();
+            if (!player.getAnimationState().isOneShot()) {
+                return;
+            }
+        }
+        throw new AssertionError("landing transient never gave way to a steady state");
     }
 
     @Test
@@ -319,8 +333,8 @@ class PlayerTest extends AcceptanceTest {
         // same contact, same edge, but leaving it at 4 units/s along the normal - a real bounce, so
         // controls and animation must treat it as mid-air rather than as ground
         AnimationSource animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any(PlayerStates.class)))
-            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
         when(Gdx.graphics.getDeltaTime()).thenReturn(FRAME);
         Player player = createForTesting(animationSource);
         Solid solid = createSolid();
@@ -333,7 +347,7 @@ class PlayerTest extends AcceptanceTest {
         assertThat(player.isGrounded()).isFalse();
         assertThat(player.canJump()).as("airborne, but still in contact with something to push off")
             .isTrue();
-        verify(animationSource).getAnimation(JUMPING);
+        verify(animationSource).getClip(BOUNCE);
     }
 
     @Test
@@ -389,10 +403,10 @@ class PlayerTest extends AcceptanceTest {
     }
 
     @Test
-    void controlsResetToIdleWhenGroundedAndNoInput() {
+    void controlsPlayALandingTransientOnTheFirstGroundedFrameAfterFallingIn() {
         AnimationSource animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any(PlayerStates.class)))
-            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
         Player player = createForTesting(animationSource);
         Solid solid = createSolid();
         putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
@@ -400,67 +414,82 @@ class PlayerTest extends AcceptanceTest {
         player.controls();
         player.draw(mock(Batch.class));
 
-        verify(animationSource).getAnimation(IDLE);
+        verify(animationSource).getClip(LAND_SOFT);
+    }
+
+    @Test
+    void controlsResetToIdleWhenGroundedAndNoInput() {
+        AnimationSource animationSource = mock(AnimationSource.class);
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
+        Player player = createForTesting(animationSource);
+        Solid solid = createSolid();
+        putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
+
+        advanceUntilTheLandingTransientEnds(player);
+        player.draw(mock(Batch.class));
+
+        verify(animationSource).getClip(IDLE);
     }
 
     @Test
     void controlsSwitchToWalkingOnLeftInputWhenGrounded() {
         AnimationSource animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any(PlayerStates.class)))
-            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
         Player player = createForTesting(animationSource);
         Solid solid = createSolid();
         putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyPressed(CONTROL_MOVE_LEFT)).thenReturn(true);
 
-        player.controls();
+        advanceUntilTheLandingTransientEnds(player);
         player.draw(mock(Batch.class));
 
-        verify(animationSource).getAnimation(WALKING);
+        verify(animationSource).getClip(WALK);
     }
 
     @Test
     void controlsSwitchToWalkingOnRightInputWhenGrounded() {
         AnimationSource animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any(PlayerStates.class)))
-            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
         Player player = createForTesting(animationSource);
         Solid solid = createSolid();
         putOnEdge(player, solid, new Vector2(0, 0), new Vector2(1, 0));
         when(Gdx.input.isKeyPressed(CONTROL_MOVE_RIGHT)).thenReturn(true);
 
-        player.controls();
+        advanceUntilTheLandingTransientEnds(player);
         player.draw(mock(Batch.class));
 
-        verify(animationSource).getAnimation(WALKING);
+        verify(animationSource).getClip(WALK);
     }
 
     @Test
-    void controlsSwitchToJumpingWhenUngroundedAndRisingVelocity() {
+    void controlsSwitchToRisingWhenUngroundedAndRisingVelocity() {
         AnimationSource animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any(PlayerStates.class)))
-            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
         Player player = createForTesting(animationSource);
         player.setVelocity(0f, 5f);
 
         player.controls();
         player.draw(mock(Batch.class));
 
-        verify(animationSource).getAnimation(JUMPING);
+        verify(animationSource).getClip(RISE);
     }
 
     @Test
     void controlsSwitchToFallingWhenUngroundedAndFallingVelocity() {
         AnimationSource animationSource = mock(AnimationSource.class);
-        when(animationSource.getAnimation(any(PlayerStates.class)))
-            .thenReturn(new Animation<>(0.15f, new TextureRegion()));
+        when(animationSource.getClip(any(AnimationState.class)))
+            .thenReturn(AnimationClip.uniform(LOOP, of(new TextureRegion()), 0.15f));
         Player player = createForTesting(animationSource);
         player.setVelocity(0f, -5f);
 
         player.controls();
         player.draw(mock(Batch.class));
 
-        verify(animationSource).getAnimation(FALLING);
+        verify(animationSource).getClip(FALL);
     }
 
     @Test

@@ -20,4 +20,11 @@ final class SurfaceResponse {
             (tangent.y * (1 - friction)) - (normalY * bounce));
     }
 
+    float normalSpeed(float relativeVx, float relativeVy,
+                      float ex1, float ey1, float ex2, float ey2) {
+        EdgeMath.parallelize(0, 0, relativeVx, relativeVy, ex1, ey1, ex2, ey2, tangent);
+
+        return Vector2.len(relativeVx - tangent.x, relativeVy - tangent.y);
+    }
+
 }

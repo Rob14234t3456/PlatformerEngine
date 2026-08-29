@@ -91,6 +91,10 @@ public class Particle implements Positioned {
         PhysicsWorld.getInstance().particles().setBounce(row, bounce);
     }
 
+    public float getImpactSpeed() {
+        return PhysicsWorld.getInstance().particles().impactSpeed(row);
+    }
+
     public void translate(float dx, float dy) {
         setPosition(getX() + dx, getY() + dy);
     }

@@ -77,6 +77,12 @@ final class Sweep {
         vy = slide.y + (edges.dy(edge) / delta);
     }
 
+    float impactSpeed(EdgeHit hit, EdgeTable edges) {
+        int edge = hit.edge;
+        return surfaceResponse.normalSpeed(hit.relativeVx, hit.relativeVy,
+            edges.x1(edge), edges.y1(edge), edges.x2(edge), edges.y2(edge));
+    }
+
     void parkOnLastContact() {
         endOfFrameX = lastContactX;
         endOfFrameY = lastContactY;
