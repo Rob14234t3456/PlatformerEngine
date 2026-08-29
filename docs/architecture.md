@@ -120,6 +120,11 @@ buffer itself or keep its own ordered list.
 
 ### Camera targets
 
+> The camera itself — the follow pipeline, deadzone, look-ahead, free-look, zoom zones and
+> confiner — is documented in [camera-system.md](camera-system.md). This section covers only how
+> it joins the ECS.
+
+
 `bob.platformer.engine.camera.CameraTarget` is a plain-data component describing a point the camera
 should keep in frame. It carries `weight` (relative pull when several targets are averaged — the
 player is `1f`, something the camera should merely acknowledge, such as a boss, would be `0.5f`),

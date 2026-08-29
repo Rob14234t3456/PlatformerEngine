@@ -1,6 +1,10 @@
 # Proposal: `PlayerCamera` — a follow camera with deadzone, damping, zoom and free-look
 
-> **Status: proposal / not implemented.** Nothing in this document exists in the codebase. Today
+> **Status: implemented.** This document is kept as the original design record; the behaviour as
+> built is documented in [camera-system.md](../../camera-system.md), which wins wherever the two
+> disagree. The historical framing below is preserved as written.
+>
+> ~~**Status: proposal / not implemented.** Nothing in this document exists in the codebase.~~ Today
 > [`Main`](../../../core/src/main/java/bob/platformer/engine/Main.java) builds one
 > `ExtendViewport(12, 8)` in `create()` and never touches its camera again: the view is nailed to the
 > world origin and the player walks off it.
