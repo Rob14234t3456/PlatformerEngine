@@ -17,11 +17,12 @@ from [01](01-smoothed-velocity.md).
 
 ### In scope
 
-- A horizontal look-ahead offset, proportional to smoothed horizontal speed, capped at
-  `LOOK_AHEAD_DISTANCE`.
+- A horizontal look-ahead offset, proportional to smoothed horizontal speed, reaching a settled lead
+  of `LOOK_AHEAD_DISTANCE` at a full run.
 - Damping the offset with `LOOK_AHEAD_STIFFNESS`.
 - The three constants this item owns, `private static final float` on `PlayerCamera`:
-  `LOOK_AHEAD_DISTANCE = 2f`, `LOOK_AHEAD_SPEED_REFERENCE = 8f`, `LOOK_AHEAD_STIFFNESS = 3f`. The
+  `LOOK_AHEAD_DISTANCE = 2f`, `LOOK_AHEAD_SPEED_REFERENCE = Player.MOVE_SPEED`,
+  `LOOK_AHEAD_STIFFNESS = 3f`. The
   prefix stays on all three because this class also holds a distance and a reference speed and the
   bare names would be ambiguous. [05](05-anticipatory-fall-pan.md) reuses `LOOK_AHEAD_STIFFNESS` as a
   sibling constant on the same class.
@@ -35,15 +36,20 @@ from [01](01-smoothed-velocity.md).
 
 ## Definition of done
 
-- The focus point is offset horizontally by an amount that is zero at rest, `LOOK_AHEAD_DISTANCE` at or
-  above `LOOK_AHEAD_SPEED_REFERENCE`, and proportional in between.
+- The focus point is offset horizontally by an amount that is zero at rest and proportional to speed up
+  to `LOOK_AHEAD_SPEED_REFERENCE`, such that the camera *settles* `LOOK_AHEAD_DISTANCE` ahead of a
+  player running flat out. The raw offset is larger than that, because it also has to cancel the
+  deadzone slack and the standing damping lag — see
+  [B-04](../../camera-bugs/04-camera-trails-player.md).
 - The offset is damped, not applied directly.
 - `LookAheadTest` pins:
   - At rest, the offset settles to zero and the camera matches part-1 behaviour.
-  - Running right at `LOOK_AHEAD_SPEED_REFERENCE` settles the offset at `+LOOK_AHEAD_DISTANCE`.
-  - Running right at twice that speed settles at `+LOOK_AHEAD_DISTANCE`, not double — the cap holds.
-  - Running left settles at `-LOOK_AHEAD_DISTANCE`.
-  - Running at half the reference speed settles at half the distance.
+  - Running right at `LOOK_AHEAD_SPEED_REFERENCE` settles the camera roughly `LOOK_AHEAD_DISTANCE`
+    ahead of the player.
+  - Running right at twice that speed settles in the same place, not double — the ratio clamp holds.
+  - Running left settles the same distance behind, mirrored.
+  - Running at half the reference speed settles at a smaller lead, so the response is still
+    speed-dependent rather than an on/off switch.
   - A direction reversal moves the offset across smoothly; sampling every frame across the reversal,
     no single frame moves the camera more than a small threshold. This is the anti-seasickness
     assertion and is the reason the item depends on [01](01-smoothed-velocity.md).
@@ -54,7 +60,9 @@ from [01](01-smoothed-velocity.md).
 ```java
 float speedRatio = MathUtils.clamp(
         smoothedVelocity.x / LOOK_AHEAD_SPEED_REFERENCE, -1f, 1f);
-lookAheadTarget = speedRatio * LOOK_AHEAD_DISTANCE;
+float lagCompensation =
+        deadzone.halfWidth + LOOK_AHEAD_SPEED_REFERENCE / FOLLOW_STIFFNESS;
+lookAheadTarget = speedRatio * (LOOK_AHEAD_DISTANCE + lagCompensation);
 lookAhead = Damping.towards(
         lookAhead, lookAheadTarget, LOOK_AHEAD_STIFFNESS, delta);
 ```
@@ -77,8 +85,8 @@ Look-ahead is added to the focus point alongside the free-look offset from
 Focus → + bias → + lookAhead → + lookOffset → deadzone → clamp → damp.
 
 The two offsets compose additively and both are capped, so the worst case is
-`LOOK_AHEAD_DISTANCE + MAX_OFFSET` from the player — well inside what the confiner will
-allow. There is no need to co-ordinate them.
+`LOOK_AHEAD_DISTANCE + lagCompensation + MAX_OFFSET` from the player — well inside what the confiner
+will allow. There is no need to co-ordinate them.
 
 Look-ahead interacts with the deadzone in a way worth understanding: at a steady run the offset is
 constant, so the deadzone sees a focus point moving at the player's speed and simply follows it. The
